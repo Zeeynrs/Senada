@@ -104,7 +104,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 
 Everything is included: Python, PySide6, **mpv**, **yt-dlp** and **deno** (which yt-dlp needs for YouTube). Senada goes to `%LOCALAPPDATA%\Programs\Senada`.
 
-**Updates** — Senada looks for a new release when it opens and every 6 hours (or *Settings → Updates → Check for updates*). Click **Update**: the installer is downloaded, checked (size and SHA-256) and installed, and Senada opens again by itself.
+**Updates** — Senada looks for a new release when it opens and every 6 hours (or *Settings → Updates → Check for updates*). Click **Update**: the update is downloaded, checked (size and SHA-256) and installed, and Senada opens again by itself. When a release changes only Senada itself (not Python, Qt or the libraries inside it), that is a small app update of a few hundred KB, kept in `%LOCALAPPDATA%\Senada\app`; otherwise it is the full installer.
 
 **Uninstall** — *Windows Settings → Apps → Senada → Uninstall*. Your library and settings in `%APPDATA%\Senada` are kept.
 
@@ -300,7 +300,7 @@ The result is `packaging\windows\dist\Senada-Setup-<version>.exe`. Add `-SkipIns
 
 1. Raise `__version__` in `senada/__init__.py`, and move the *next* entry in `senada/changelog.py` (the *What's new* page) to the new version. Commit.
 2. `git tag v<version>` and `git push origin v<version>`.
-3. The [`windows-installer.yml`](../.github/workflows/windows-installer.yml) workflow builds the installer and attaches it to the release. Installed copies offer the update by themselves.
+3. The [`windows-installer.yml`](../.github/workflows/windows-installer.yml) workflow builds the installer and the app update (`Senada-App-<version>-<runtime>.zip`) and attaches both to the release. Installed copies offer the update by themselves, and take the app update when their Python, Qt and libraries match (the versions in `packaging/windows/requirements-build.txt` are pinned for that).
 </details>
 
 <details>
@@ -423,7 +423,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 
 Semua sudah termasuk: Python, PySide6, **mpv**, **yt-dlp**, dan **deno** (yang dibutuhkan yt-dlp untuk YouTube). Senada dipasang di `%LOCALAPPDATA%\Programs\Senada`.
 
-**Pembaruan** — Senada mencari rilis baru saat dibuka dan setiap 6 jam (atau *Pengaturan → Pembaruan → Periksa Pembaruan*). Klik **Perbarui**: installer diunduh, diperiksa (ukuran dan SHA-256), lalu dipasang, dan Senada terbuka lagi dengan sendirinya.
+**Pembaruan** — Senada mencari rilis baru saat dibuka dan setiap 6 jam (atau *Pengaturan → Pembaruan → Periksa Pembaruan*). Klik **Perbarui**: update diunduh, diperiksa (ukuran dan SHA-256), lalu dipasang, dan Senada terbuka lagi dengan sendirinya. Kalau rilisnya hanya mengubah Senada sendiri (bukan Python, Qt, atau pustaka di dalamnya), yang diunduh hanya update aplikasi kecil berukuran beberapa ratus KB, disimpan di `%LOCALAPPDATA%\Senada\app`; selain itu installer lengkap.
 
 **Menghapus** — *Settings Windows → Apps → Senada → Uninstall*. Library dan pengaturan di `%APPDATA%\Senada` tetap disimpan.
 
@@ -617,7 +617,7 @@ Hasilnya `packaging\windows\dist\Senada-Setup-<versi>.exe`. Tambahkan `-SkipInst
 
 1. Naikkan `__version__` di `senada/__init__.py`, dan pindahkan entri *next* di `senada/changelog.py` (halaman *Apa yang baru*) ke versi baru. Commit.
 2. `git tag v<versi>` dan `git push origin v<versi>`.
-3. Workflow [`windows-installer.yml`](../.github/workflows/windows-installer.yml) membangun installer dan melampirkannya ke rilis. Aplikasi yang sudah terpasang menawarkan pembaruan dengan sendirinya.
+3. Workflow [`windows-installer.yml`](../.github/workflows/windows-installer.yml) membangun installer dan update aplikasi (`Senada-App-<versi>-<runtime>.zip`) lalu melampirkan keduanya ke rilis. Aplikasi yang sudah terpasang menawarkan pembaruan dengan sendirinya, dan memakai update aplikasi kalau Python, Qt, dan pustakanya sama (karena itu versi di `packaging/windows/requirements-build.txt` dikunci).
 </details>
 
 <details>

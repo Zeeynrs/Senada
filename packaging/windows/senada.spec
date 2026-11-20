@@ -1,5 +1,6 @@
 # PyInstaller spec for the Windows build of Senada. Run through build.ps1, which first
 # creates build\senada.ico; the result is dist\Senada\Senada.exe (+ _internal\).
+import json
 import re
 from pathlib import Path
 
@@ -43,6 +44,49 @@ a = Analysis(
     excludes=["dbus", "tkinter", "unittest", "pydoc", "PySide6.QtWidgets"],
     noarchive=False,
 )
+
+
+def runtime_fingerprint() -> str:
+    """What app updates must match (see senada/overlay.py): everything frozen into the build
+    except Senada's own code, qml/ and data/, which an app update brings itself."""
+    import hashlib
+    import sys
+
+    import PyInstaller
+
+    def file_hash(path):
+        h = hashlib.sha256()
+        try:
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+        except (OSError, TypeError):
+            return "-"
+        return h.hexdigest()
+
+    lines = [f"python {sys.version}", f"pyinstaller {PyInstaller.__version__}"]
+    for name, src, kind in list(a.scripts) + list(a.pure) + list(a.binaries) + list(a.datas):
+        dest = name.replace("\\", "/")
+        if kind == "PYMODULE" and (dest == "senada" or dest.startswith("senada.")):
+            continue
+        if kind == "DATA" and (dest.startswith("qml/") or dest.startswith("data/")):
+            continue
+        if dest == "base_library.zip":  # rebuilt with new timestamps each time; Python's version covers it
+            continue
+        lines.append(f"{kind} {name} {file_hash(src)}")
+    lines.sort()
+    # what went into it, to compare two builds when their fingerprints differ
+    (HERE / "build" / "senada-runtime-inputs.txt").write_text("\n".join(lines))
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
+
+
+RUNTIME = runtime_fingerprint()
+runtime_file = HERE / "build" / "senada-runtime.json"
+runtime_file.parent.mkdir(parents=True, exist_ok=True)
+runtime_file.write_text(json.dumps({"version": VERSION, "runtime": RUNTIME}))
+a.datas += [("senada-runtime.json", str(runtime_file), "DATA")]
+print(f"Senada {VERSION}: runtime {RUNTIME}")
+
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,

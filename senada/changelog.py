@@ -10,8 +10,20 @@ CHANGELOG = [
     {
         "version": "next",
         "date": "",
-        "en": {"new": [], "fixed": []},
-        "id": {"new": [], "fixed": []},
+        "en": {
+            "new": [
+                "Smaller updates on Windows: from the next version on, a release that changes only Senada itself "
+                "downloads a few hundred KB instead of the whole installer.",
+            ],
+            "fixed": [],
+        },
+        "id": {
+            "new": [
+                "Update lebih kecil di Windows: mulai versi berikutnya, rilis yang hanya mengubah Senada sendiri "
+                "cukup mengunduh beberapa ratus KB, bukan seluruh installer.",
+            ],
+            "fixed": [],
+        },
     },
     {
         "version": "1.1.2",

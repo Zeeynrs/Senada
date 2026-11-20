@@ -7,7 +7,9 @@
     2. renders the app icon (build\senada.ico)
     3. downloads mpv.exe, yt-dlp.exe and deno.exe (build\tools, kept between builds)
     4. freezes Senada with PyInstaller into dist\Senada\ and copies the tools to dist\Senada\bin\
-    5. compiles senada.iss with Inno Setup 6 (iscc.exe)
+    5. packs the app update dist\Senada-App-<version>-<runtime>.zip (only Senada's own code, for
+       installations whose Python, Qt and libraries match; see senada\overlay.py)
+    6. compiles senada.iss with Inno Setup 6 (iscc.exe)
 
     Code signing: when SENADA_SIGN_PFX, SENADA_SIGN_PFX_BASE64 or SENADA_SIGN_THUMBPRINT is set
     (see sign.ps1), Senada.exe, the installer and the uninstaller are Authenticode-signed.
@@ -15,7 +17,7 @@
     Run from any folder:  powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
 
 .PARAMETER SkipInstaller
-    Stop after step 4 (portable folder only, no Inno Setup needed).
+    Stop after step 5 (portable folder and app update only, no Inno Setup needed).
 .PARAMETER Python
     Python launcher used to create the build virtualenv (default: "py -3", then "python").
 #>
@@ -100,9 +102,13 @@ if ($Sign) {
 }
 Step "Folder portabel siap: $AppDir"
 
+# 5. app update: Senada's code alone, for installations with the same runtime
+Step "Membuat paket update aplikasi"
+Run $Py @((Join-Path $Here "make_app_update.py"), $Root, (Join-Path $Build "senada-runtime.json"), $Dist)
+
 if ($SkipInstaller) { return }
 
-# 5. Inno Setup
+# 6. Inno Setup
 $Iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
 if (-not $Iscc) {
     $Iscc = @(

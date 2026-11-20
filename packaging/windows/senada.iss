@@ -63,6 +63,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; drop files left over from an older version before copying the new build
 Type: filesandordirs; Name: "{app}\_internal"
 
+[UninstallDelete]
+; app updates Senada unpacked itself (see senada/overlay.py)
+Type: filesandordirs; Name: "{localappdata}\Senada\app"
+
 [Files]
 Source: "dist\Senada\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

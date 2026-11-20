@@ -1,6 +1,8 @@
-# Build-time dependencies for the Windows installer (see build.ps1)
-PySide6-Essentials>=6.8
-pyinstaller>=6.11
+# Build-time dependencies for the Windows installer (see build.ps1). Pinned: releases built
+# with the same versions keep the same runtime fingerprint, so installations can take the
+# small app update instead of the full installer (see senada/overlay.py). Raise them on purpose.
+PySide6-Essentials==6.12.0
+pyinstaller==6.22.3
 # root certificates Windows may not have installed yet (see senada/net.py)
 certifi
 # Windows media controls: media keys, the volume flyout, the lock screen (see senada/smtc.py)

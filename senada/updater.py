@@ -1,7 +1,9 @@
 """GitHub update checker and one-click self-updater.
 
 A git checkout follows the commits on GitHub (fetch + fast-forward). The Windows installer
-build follows GitHub Releases instead: it downloads the newer Senada-Setup-<version>.exe,
+build follows GitHub Releases instead. When the release has an app update that fits this
+installation (Senada-App-<version>-<runtime>.zip, see overlay.py), it downloads only that
+(a few MB), unpacks it and restarts. Otherwise it downloads the newer Senada-Setup-<version>.exe,
 runs it silently and quits; the installer replaces the files and starts Senada again.
 """
 
@@ -11,6 +13,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -18,7 +21,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot, qVersion
 
-from . import __version__, changelog, net
+from . import __version__, changelog, net, overlay
 from .i18n import language, tr, trn
 from .config import CACHE_DIR, FROZEN, IS_WINDOWS, NO_WINDOW, ROOT
 
@@ -40,13 +43,24 @@ def pick_setup_asset(assets: list[dict]) -> dict | None:
     return next((a for a in assets if SETUP_ASSET.fullmatch(a.get("name", ""))), None)
 
 
+def pick_app_asset(assets: list[dict], version: str, runtime: str) -> dict | None:
+    """The release's app update, when there is one for this version that fits this runtime."""
+    if not runtime:
+        return None
+    for a in assets:
+        m = overlay.APP_ASSET.fullmatch(a.get("name", ""))
+        if m and m["runtime"].lower() == runtime and version_tuple(m["version"]) == version_tuple(version):
+            return a
+    return None
+
+
 def _http(url: str, timeout: int = 20):
     req = urllib.request.Request(url, headers={"User-Agent": f"Senada/{__version__}",
                                                "Accept": "application/vnd.github+json"})
     return net.urlopen(req, timeout=timeout)
 
 
-def _latest_release() -> dict:
+def _latest_release(runtime: str = "") -> dict:
     try:
         with _http(RELEASES_API) as res:
             data = json.load(res)
@@ -61,7 +75,34 @@ def _latest_release() -> dict:
         "name": data.get("name") or tag,
         "notes": (data.get("body") or "").strip(),
         "asset": pick_setup_asset(data.get("assets") or []),
+        "app": pick_app_asset(data.get("assets") or [], tag, runtime),
     }
+
+
+def _download(asset: dict, progress=None) -> Path:
+    """Downloads a release asset into UPDATES_DIR, checking its size and GitHub's sha256."""
+    UPDATES_DIR.mkdir(parents=True, exist_ok=True)
+    dest = UPDATES_DIR / asset["name"]
+    part = dest.with_name(dest.name + ".part")
+    total = int(asset.get("size") or 0)
+    sha = hashlib.sha256()
+    done = 0
+    with _http(asset["browser_download_url"], timeout=60) as res, open(part, "wb") as f:
+        while chunk := res.read(256 * 1024):
+            f.write(chunk)
+            sha.update(chunk)
+            done += len(chunk)
+            if total and progress:
+                progress(min(99, done * 100 // total))
+    if total and done != total:
+        part.unlink(missing_ok=True)
+        raise RuntimeError(tr("the download is incomplete"))
+    digest = asset.get("digest") or ""  # "sha256:<hex>", published by GitHub for release assets
+    if digest.startswith("sha256:") and digest[7:].lower() != sha.hexdigest():
+        part.unlink(missing_ok=True)
+        raise RuntimeError(tr("the download's checksum does not match"))
+    part.replace(dest)
+    return dest
 
 
 def _launch_installer(path: Path) -> None:
@@ -113,6 +154,8 @@ class Updater(QObject):
         # installer builds update from GitHub Releases, git checkouts from commits
         self._release_mode = (FROZEN and IS_WINDOWS) if release_mode is None else release_mode
         self._release: dict | None = None
+        # fingerprint of the installed build's Python, Qt and libraries: app updates must match it
+        self._runtime = overlay.bundled_runtime() if self._release_mode else ""
         self._progress = -1  # download progress in %, -1 when unknown
         self._progressFromThread.connect(self._set_progress)
         self.launch_installer = _launch_installer  # replaced in tests
@@ -476,7 +519,8 @@ class Updater(QObject):
         def on_ok(rel):
             self._checking = False
             self._last_checked = datetime.now().strftime("%H:%M")
-            newer = rel["asset"] is not None and version_tuple(rel["tag"]) > version_tuple(__version__)
+            newer = ((rel["asset"] or rel["app"]) is not None
+                     and version_tuple(rel["tag"]) > version_tuple(__version__))
             self._release = rel if newer else None
             self._remote_hash = rel["tag"]
             self._remote_msg = rel["name"]
@@ -495,7 +539,7 @@ class Updater(QObject):
             if not silent:
                 self.toast.emit(tr("Could not check for updates: {error}", error=err))
 
-        self.worker.run(_latest_release, on_ok, on_err)
+        self.worker.run(lambda: _latest_release(self._runtime), on_ok, on_err)
 
     def _apply_release(self):
         if self._updating:
@@ -504,39 +548,35 @@ class Updater(QObject):
         if not rel:  # nothing known yet: look first, the user can click again
             self.check(False)
             return
-        asset = rel["asset"]
         self._updating = True
         self._progress = 0
         self.changed.emit()
         self.toast.emit(tr("Downloading Senada {version}…", version=rel["tag"]))
 
         def job():
-            UPDATES_DIR.mkdir(parents=True, exist_ok=True)
-            dest = UPDATES_DIR / asset["name"]
-            part = dest.with_name(dest.name + ".part")
-            total = int(asset.get("size") or 0)
-            sha = hashlib.sha256()
-            done = 0
-            with _http(asset["browser_download_url"], timeout=60) as res, open(part, "wb") as f:
-                while chunk := res.read(256 * 1024):
-                    f.write(chunk)
-                    sha.update(chunk)
-                    done += len(chunk)
-                    if total:
-                        self._progressFromThread.emit(min(99, done * 100 // total))
-            if total and done != total:
-                part.unlink(missing_ok=True)
-                raise RuntimeError(tr("the installer download is incomplete"))
-            digest = asset.get("digest") or ""  # "sha256:<hex>", published by GitHub for release assets
-            if digest.startswith("sha256:") and digest[7:].lower() != sha.hexdigest():
-                part.unlink(missing_ok=True)
-                raise RuntimeError(tr("the installer checksum does not match"))
-            part.replace(dest)
-            return dest
+            if rel["app"]:  # only Senada's own code changed: a few MB instead of the installer
+                try:
+                    archive = _download(rel["app"], self._progressFromThread.emit)
+                    try:
+                        overlay.install(archive, self._runtime)
+                    finally:
+                        archive.unlink(missing_ok=True)
+                    return "app", None
+                except Exception as e:  # noqa: BLE001 - the full installer still works
+                    if not rel["asset"]:
+                        raise
+                    print(f"App update failed, downloading the installer: {e}", file=sys.stderr)
+                    self._progressFromThread.emit(0)
+            return "installer", _download(rel["asset"], self._progressFromThread.emit)
 
-        def on_ok(path):
+        def on_ok(result):
+            kind, path = result
             self._progress = 100
             self.changed.emit()
+            if kind == "app":
+                self.toast.emit(tr("Updated to {commit}! Restarting Senada…", commit=rel["tag"]))
+                QTimer.singleShot(900, self.restartRequested.emit)
+                return
             try:
                 self.launch_installer(path)
             except OSError as e:

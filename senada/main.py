@@ -177,6 +177,9 @@ def main():
 
     window = engine.rootObjects()[0]
     session.set_window(window)
+    if FROZEN:
+        from . import overlay
+        overlay.mark_started()  # an app update that gets this far is kept
     try:
         from .mpris import Mpris
         mpris = Mpris(player, session.showRequested.emit, session.quit)
