@@ -32,7 +32,7 @@ def _os_user_name() -> str:
 # full view styles (qml/ImmersivePlayer.qml); the first is the default
 IMMERSIVE_STYLES = ("visualizer", "vinyl", "poster", "cinema")
 # mini player styles (qml/MiniPlayer.qml); the first is the default
-ISLAND_STYLES = ("classic", "wave", "lyrics", "glass")
+ISLAND_STYLES = ("classic", "wave", "lyrics", "glass", "notch")
 ISLAND_DOCK_MIN, ISLAND_DOCK_MAX, ISLAND_DOCK_DEFAULT = 5, 15, 10
 # settings that are one of a few words; the first of each is the default.
 # lyrics_*: how lyrics look (qml/LyricLine.qml); player_bar: docked along the bottom, or floating

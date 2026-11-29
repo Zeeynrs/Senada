@@ -13,11 +13,19 @@ import QtQuick.Shapes
 //   wave     black pill with sound bars in the song's colour (live with cava, else a rhythm)
 //   lyrics   the sung line slides in under the title, a thin progress line along the bottom
 //   glass    the album cover blurred behind the pill, lit with the song's colour
+//   notch    always tucked into the top edge: the cover, the sung line and a spinning record,
+//            sound bars hanging under it; pointing at it opens the controls and the lyrics
+//            (IslandNotch.qml)
 //
 // Left alone for a few seconds (Settings: 5 to 15, or never), the island tucks into the top edge
 // of the screen: it rises to the edge, its top corners go square and curve out into the edge
 // like a notch, and it slims down to the cover, the title and sound bars. Pointing at it (or a
 // new song) brings it back down.
+//
+// The pill's shape follows two numbers that animate: `dock` (0 floating, 1 tucked into the
+// edge) and `open` (0 compact, 1 opened wider). Its place, size and corners, the curves into the
+// edge and which parts of the row show are all worked out from them, so the pill changes in
+// one smooth motion instead of jumping between layouts.
 //
 // The window keeps one size and the pill animates inside it: a Wayland window cannot move
 // itself to stay centred. Only the pill takes clicks (session.setInputArea), and on Hyprland
@@ -33,6 +41,7 @@ Window {
     readonly property real progress: hasTrack && s.durationMs > 0 ? Math.min(1, player.position / s.durationMs) : 0
     readonly property color ink: Theme.accented ? Theme.accentInkOn(true) : "#ffffff"
     readonly property string style: session.islandStyle
+    readonly property bool notchStyle: style === "notch"
     // the song's colour, bright enough to read on black
     readonly property color glow: Theme.mix(Theme.accent, Qt.rgba(1, 1, 1, 1), 0.25)
     readonly property string sungLine: lyrics.synced && lyrics.current >= 0 && lyrics.current < lyrics.lines.length
@@ -46,11 +55,30 @@ Window {
     readonly property int topGap: margin + 2   // between the floating island and the screen's top
     readonly property int dockedW: 380
     readonly property int dockedH: 52
+    readonly property int notchW: 340          // the notch style, tucked …
+    readonly property int notchH: 36
+    readonly property int notchOpenW: 452      // … and opened (at most wideW - 2 * ear: its ears stay in the window)
+    readonly property int notchOpenH: 176
     readonly property int ear: 14              // the inward curves where the docked island meets the edge
     readonly property int dockAfter: session.islandDock   // seconds; 0: it never docks
     property bool docked: false
+    property bool notchOpen: false             // the notch style is opened (the pointer is on it)
     onExpandedChanged: if (expanded) docked = false
     onDockAfterChanged: if (dockAfter <= 0) docked = false
+    onStyleChanged: notchOpen = false
+
+    // ---- the two numbers the pill's shape follows -----------------------------------------------
+    readonly property bool tucked: notchStyle || docked
+    readonly property bool opened: notchStyle ? notchOpen : expanded
+    property real dock: tucked ? 1 : 0
+    property real open: opened ? 1 : 0
+    // tucking in eases to a stop; coming back down settles with a little bounce
+    Behavior on dock { NumberAnimation { duration: 480; easing.type: island.tucked ? Easing.OutCubic : Easing.OutBack; easing.overshoot: 0.6 } }
+    Behavior on open { NumberAnimation { duration: 440; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
+    readonly property real floating: clamp(1 - dock)   // how far down from the edge
+    readonly property real compact: clamp(1 - open)    // how far from opened
+    function lerp(a, b, t) { return a + (b - a) * t }
+    function clamp(v) { return Math.max(0, Math.min(1, v)) }
 
     title: "Senada mini player"
     width: wideW + 2 * margin
@@ -79,11 +107,25 @@ Window {
         y = screen.virtualY   // the pill keeps its distance from the edge itself (topGap)
     }
 
+    // The window's mask: on Windows and X11 it clips what is drawn as well as the clicks, so it
+    // takes in the ears beside the tucked pill and the notch style's bars under it. Asked for at
+    // most once per frame, however many parts of the pill moved.
     function updateInputArea() {
         if (visible)
-            session.setInputArea(island, pill.x, pill.y, pill.width, pill.height)
+            Qt.callLater(applyInputArea)
     }
-    onVisibleChanged: { updateInputArea(); if (!visible) docked = false }
+    function applyInputArea() {
+        if (!visible)
+            return
+        const below = notchStyle && hasTrack ? hangingBars.y + hangingBars.height - (pill.y + pill.height) : 0
+        const left = Math.floor(pill.x - earSize), top = Math.floor(pill.y)
+        session.setInputArea(island, left, top, Math.ceil(pill.x + pill.width + earSize) - left,
+                             Math.ceil(pill.y + pill.height + below) - top)
+    }
+    onVisibleChanged: { updateInputArea(); if (!visible) { docked = false; notchOpen = false } }
+    onEarSizeChanged: updateInputArea()
+    onNotchStyleChanged: updateInputArea()
+    onHasTrackChanged: updateInputArea()
 
     // ---- glass: the cover, blurred and cut to the pill's shape -------------------------------
     Item {
@@ -127,23 +169,27 @@ Window {
     Rectangle {
         id: pill
         objectName: "islandPill"
+        // the size at rest (compact, tucked, or the notch) and opened wider
+        readonly property real restW: island.notchStyle ? island.notchW : island.lerp(island.compactW, island.dockedW, island.dock)
+        readonly property real restH: island.notchStyle ? island.notchH : island.lerp(island.compactH, island.dockedH, island.dock)
         x: Math.round((island.width - width) / 2)
-        y: island.docked ? 0 : island.topGap
-        width: island.expanded ? island.wideW : island.docked ? island.dockedW : island.compactW
-        height: island.expanded ? island.wideH : island.docked ? island.dockedH : island.compactH
-        radius: island.expanded ? 28 : island.docked ? island.dockedH / 2 : island.compactH / 2
-        // docked: the top corners go square against the edge of the screen
-        topLeftRadius: island.docked ? 0 : radius
-        topRightRadius: island.docked ? 0 : radius
-        Behavior on y { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
-        Behavior on topLeftRadius { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-        Behavior on topRightRadius { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        y: island.topGap * (1 - island.dock)
+        width: island.lerp(restW, island.notchStyle ? island.notchOpenW : island.wideW, island.open)
+        // (opening overshoots a little: never past the bottom of the window)
+        height: Math.min(island.height - y - 1, island.lerp(restH, island.notchStyle ? island.notchOpenH : island.wideH, island.open))
+        radius: island.lerp(restH / 2, island.notchStyle ? 24 : 28, island.open)
+        // tucked: the top corners go square against the edge of the screen
+        topLeftRadius: radius * island.floating
+        topRightRadius: radius * island.floating
         // glass: a dark veil over the blurred cover, lit from the left with the song's colour
         color: island.style === "glass" ? "transparent" : "#0b0b0c"
         gradient: island.style === "glass" ? glassVeil : null
-        border.width: island.docked ? 0 : 1
-        border.color: island.style === "glass" ? Qt.rgba(1, 1, 1, 0.16)
-                    : island.playing ? Theme.alpha(Theme.mix(Theme.accent, Qt.rgba(1, 1, 1, 1), 0.35), 0.35) : Qt.rgba(1, 1, 1, 0.09)
+        // the edge fades away as the island tucks into the screen's edge
+        property color edge: island.style === "glass" ? Qt.rgba(1, 1, 1, 0.16)
+                           : island.playing ? Theme.alpha(Theme.mix(Theme.accent, Qt.rgba(1, 1, 1, 1), 0.35), 0.35) : Qt.rgba(1, 1, 1, 0.09)
+        Behavior on edge { ColorAnimation { duration: 600 } }
+        border.width: 1
+        border.color: Qt.rgba(edge.r, edge.g, edge.b, edge.a * island.floating)
         antialiasing: true
         clip: true
 
@@ -162,28 +208,40 @@ Window {
         palette.base: "#1c1c1c"
         palette.button: "#1c1c1c"
 
-        Behavior on width { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
-        Behavior on height { NumberAnimation { duration: 420; easing.type: Easing.OutBack; easing.overshoot: 0.8 } }
-        Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-        Behavior on border.color { ColorAnimation { duration: 600 } }
         onWidthChanged: island.updateInputArea()
         onHeightChanged: island.updateInputArea()
         onXChanged: island.updateInputArea()
         onYChanged: island.updateInputArea()
 
-        // pointing at the docked island brings it back down; leaving it starts the wait again
+        // pointing at the docked island brings it back down; leaving it starts the wait again.
+        // The notch style opens while the pointer is on it, and closes a moment after it left.
         HoverHandler {
             id: pillHover
-            onHoveredChanged: if (hovered) island.docked = false
+            onHoveredChanged: {
+                if (hovered) {
+                    island.docked = false
+                    notchClose.stop()
+                    if (island.notchStyle)
+                        island.notchOpen = true
+                } else if (island.notchStyle) {
+                    notchClose.restart()
+                }
+            }
+        }
+        Timer {
+            id: notchClose
+            interval: 280
+            onTriggered: island.notchOpen = false
         }
 
         // ---- the always-visible row ------------------------------------------------------
         Item {
             id: header
+            visible: !island.notchStyle
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            height: island.docked ? island.dockedH : island.compactH
+            height: island.lerp(island.compactH, island.dockedH, island.dock)
 
             // drag to move it, double-click to open Senada again
             DragHandler {
@@ -192,25 +250,36 @@ Window {
             }
             TapHandler { onDoubleTapped: island.restore() }
 
+            // parts that come and go shrink their room and fade instead of popping (`shown`, 0 to 1)
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 10
                 anchors.rightMargin: 10
-                spacing: 10
+                spacing: 0
 
-                Cover {
-                    Layout.preferredWidth: island.docked ? 36 : 40
-                    Layout.preferredHeight: island.docked ? 36 : 40
-                    radius: island.expanded ? 10 : island.docked ? 9 : 20
-                    Behavior on radius { NumberAnimation { duration: 300 } }
-                    source: island.s.imageSmall || island.s.image || ""
-                    fallbackIcon: "music"
+                // the cover keeps one size and is scaled down while tucked: resizing it would load
+                // the image again at every step (Cover.loadSize) and make it flicker
+                Item {
+                    readonly property real side: island.lerp(40, 36, island.dock)
+                    Layout.preferredWidth: side
+                    Layout.preferredHeight: side
+                    Cover {
+                        objectName: "islandCover"
+                        anchors.centerIn: parent
+                        width: 40
+                        height: 40
+                        scale: parent.side / 40
+                        radius: island.lerp(island.lerp(20, 9, island.dock), 10, island.clamp(island.open)) / scale
+                        source: island.s.imageSmall || island.s.image || ""
+                        fallbackIcon: "music"
+                    }
                 }
 
                 // title and artist (lyrics: the title, then the sung line)
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 40
+                    Layout.leftMargin: 10
                     spacing: 1
                     readonly property bool ticker: island.style === "lyrics" && island.hasTrack && island.sungLine !== ""
                     Label {
@@ -218,18 +287,20 @@ Window {
                         text: island.hasTrack ? island.s.name : I18n.t("Nothing playing yet")
                         elide: Text.ElideRight
                         color: parent.ticker ? Qt.rgba(1, 1, 1, 0.6) : "#ffffff"
-                        font.pixelSize: parent.ticker ? 11 : (island.docked ? 14 : 13)
+                        font.pixelSize: parent.ticker ? 11 : (island.dock > 0.5 ? 14 : 13)
                         font.weight: parent.ticker ? Font.Normal : Font.DemiBold
                     }
                     Label {
                         Layout.fillWidth: true
-                        visible: island.hasTrack && !parent.ticker && !island.docked
+                        Layout.maximumHeight: implicitHeight * island.floating
+                        visible: island.hasTrack && !parent.ticker && island.floating > 0.01
+                        opacity: island.floating
                         text: island.s.artists || ""
                         elide: Text.ElideRight
                         color: Qt.rgba(1, 1, 1, 0.6)
                         font.pixelSize: 11
                     }
-                    Ticker {
+                    LyricTicker {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 18
                         visible: parent.ticker
@@ -238,7 +309,13 @@ Window {
                 }
 
                 Label {
-                    visible: island.hasTrack && !island.expanded && !island.docked && (island.style === "classic" || island.style === "glass")
+                    readonly property real shown: island.style === "classic" || island.style === "glass"
+                                                   ? island.floating * island.compact : 0
+                    visible: island.hasTrack && shown > 0.01
+                    opacity: shown
+                    clip: true
+                    Layout.leftMargin: 10 * shown
+                    Layout.preferredWidth: implicitWidth * shown
                     text: Theme.fmt(player.position) + " / " + Theme.fmt(island.s.durationMs)
                     color: Qt.rgba(1, 1, 1, island.style === "glass" ? 0.75 : 0.6)
                     font.pixelSize: 11
@@ -247,9 +324,12 @@ Window {
 
                 SoundBars {
                     // the wave style, and every style while docked
-                    visible: (island.style === "wave" || island.docked) && island.hasTrack && !island.expanded
-                    Layout.preferredWidth: island.docked ? 32 : 34
-                    Layout.preferredHeight: island.docked ? 20 : 22
+                    readonly property real shown: (island.style === "wave" ? 1 : island.clamp(island.dock)) * island.compact
+                    visible: island.hasTrack && shown > 0.01
+                    opacity: shown
+                    Layout.leftMargin: 10 * shown
+                    Layout.preferredWidth: island.lerp(34, 32, island.dock) * shown
+                    Layout.preferredHeight: island.lerp(22, 20, island.dock)
                     running: visible && island.visible
                     playing: island.playing
                     color: island.glow
@@ -258,20 +338,27 @@ Window {
                 // play / pause inside a ring that fills up as the song plays
                 AbstractButton {
                     id: playButton
-                    visible: !island.expanded && !island.docked
-                    Layout.preferredWidth: 38
+                    readonly property real shown: island.floating * island.compact
+                    visible: shown > 0.01
+                    opacity: shown
+                    scale: shown
+                    Layout.leftMargin: 10 * shown
+                    Layout.preferredWidth: 38 * shown
                     Layout.preferredHeight: 38
                     enabled: island.hasTrack || player.queue.length > 0
                     hoverEnabled: true
                     focusPolicy: Qt.NoFocus
                     onClicked: player.togglePlay()
                     background: Rectangle {
+                        anchors.centerIn: parent
+                        width: 38; height: 38
                         radius: width / 2
                         color: playButton.down ? Qt.rgba(1, 1, 1, 0.16) : playButton.hovered ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
                     }
                     contentItem: Item {
                         Shape {
-                            anchors.fill: parent
+                            anchors.centerIn: parent
+                            width: 38; height: 38
                             visible: island.style !== "lyrics"   // that style draws the progress along the bottom
                             preferredRendererType: Shape.CurveRenderer
                             ShapePath {
@@ -303,7 +390,11 @@ Window {
 
                 IconButton {
                     objectName: "islandChevron"
-                    visible: !island.docked
+                    visible: island.floating > 0.01
+                    opacity: island.floating
+                    scale: island.floating
+                    Layout.leftMargin: 10 * island.floating
+                    Layout.preferredWidth: implicitWidth * island.floating
                     iconName: "chevron-down"
                     size: 20
                     tint: Qt.rgba(1, 1, 1, 0.8)
@@ -313,7 +404,11 @@ Window {
                 }
                 IconButton {
                     iconName: "open-app"
-                    visible: !island.docked
+                    visible: island.floating > 0.01
+                    opacity: island.floating
+                    scale: island.floating
+                    Layout.leftMargin: 10 * island.floating
+                    Layout.preferredWidth: implicitWidth * island.floating
                     size: 17
                     tint: Qt.rgba(1, 1, 1, 0.8)
                     onClicked: island.restore()
@@ -322,7 +417,8 @@ Window {
 
             // lyrics: how far the song is, a thin line along the bottom of the pill
             Rectangle {
-                visible: island.style === "lyrics" && island.hasTrack && !island.expanded && !island.docked
+                visible: island.style === "lyrics" && island.hasTrack && opacity > 0.01
+                opacity: island.floating * island.compact
                 x: island.compactH / 2
                 y: parent.height - 5
                 width: parent.width - island.compactH
@@ -350,9 +446,8 @@ Window {
             anchors.topMargin: 2
             anchors.bottomMargin: 8
             spacing: 4
-            opacity: island.expanded ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: island.expanded ? 320 : 120 } }
+            opacity: island.clamp((island.open - 0.3) / 0.7)
+            visible: !island.notchStyle && opacity > 0
 
             SeekBar {
                 Layout.fillWidth: true
@@ -422,110 +517,46 @@ Window {
                 }
             }
         }
-    }
 
-    // ---- lyrics: the sung line slides up and the next one comes in from below -----------------
-    component Ticker: Item {
-        id: tk
-        property string text
-        clip: true
-        onTextChanged: {
-            slide.complete()
-            outgoing.text = incoming.text
-            incoming.text = tk.text
-            slide.start()
-        }
-        Label {
-            id: outgoing
-            width: parent.width
-            elide: Text.ElideRight
-            color: "#ffffff"
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-        }
-        Label {
-            id: incoming
-            width: parent.width
-            elide: Text.ElideRight
-            color: "#ffffff"
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
-            Component.onCompleted: text = tk.text
-        }
-        ParallelAnimation {
-            id: slide
-            NumberAnimation { target: outgoing; property: "y"; from: 0; to: -tk.height; duration: 320; easing.type: Easing.InCubic }
-            NumberAnimation { target: outgoing; property: "opacity"; from: 1; to: 0; duration: 260 }
-            NumberAnimation { target: incoming; property: "y"; from: tk.height; to: 0; duration: 380; easing.type: Easing.OutCubic }
-            NumberAnimation { target: incoming; property: "opacity"; from: 0; to: 1; duration: 380 }
+        // ---- the notch style ----------------------------------------------------------------
+        Loader {
+            objectName: "islandNotch"
+            anchors.fill: parent
+            active: island.notchStyle
+            sourceComponent: IslandNotch {
+                open: island.open
+                restHeight: island.notchH
+                onRestore: island.restore()
+                TapHandler { onDoubleTapped: island.restore() }
+            }
         }
     }
 
-    // ---- wave: bars that move with the music --------------------------------------------------
-    // From cava when it runs (visualizer.active, see AppShell.qml); without it, a calm rhythm
-    // that only moves while the song plays.
-    component SoundBars: Item {
-        id: sb
-        property bool running: false
-        property bool playing: false
-        property color color: "white"
-        readonly property int count: 5
-        property var levels: [0.2, 0.2, 0.2, 0.2, 0.2]
-        property var targets: [0.2, 0.2, 0.2, 0.2, 0.2]
-        property real clock: 0
-        FrameAnimation {
-            running: sb.running && (sb.playing || sb.levels.some(v => v > 0.16))
-            onTriggered: {
-                const dt = Math.min(0.05, frameTime)
-                sb.clock += dt
-                const live = visualizer && visualizer.active ? (visualizer.bars || []) : []
-                const next = sb.levels.slice()
-                const targets = sb.targets.slice()
-                for (let i = 0; i < sb.count; i++) {
-                    let goal
-                    if (!sb.playing) {
-                        goal = 0.15
-                    } else if (live.length > 0) {
-                        // a band of the spectrum per bar, low on the left
-                        const from = Math.floor(i * live.length / sb.count)
-                        const to = Math.max(from + 1, Math.floor((i + 1) * live.length / sb.count))
-                        let peak = 0
-                        for (let j = from; j < to; j++) peak = Math.max(peak, live[j] || 0)
-                        goal = 0.15 + 0.85 * Math.min(1, peak * 1.4)
-                    } else {
-                        // a new random height for a bar every so often, each at its own pace
-                        if (Math.random() < dt * (3 + i))
-                            targets[i] = 0.25 + Math.random() * 0.75
-                        goal = targets[i]
-                    }
-                    next[i] += (goal - next[i]) * Math.min(1, dt * 14)
-                }
-                sb.targets = targets
-                sb.levels = next
-            }
-        }
-        Row {
-            anchors.centerIn: parent
-            spacing: 3
-            Repeater {
-                model: sb.count
-                Rectangle {
-                    required property int index
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 4
-                    height: Math.max(4, sb.height * sb.levels[index])
-                    radius: 2
-                    color: sb.color
-                }
-            }
-        }
+    // the notch style: sound bars hanging under the pill, in the song's colour
+    SoundBars {
+        id: hangingBars
+        objectName: "islandHangingBars"
+        visible: island.notchStyle && island.hasTrack
+        x: pill.x + pill.radius
+        y: pill.y + pill.height + 4
+        width: pill.width - 2 * pill.radius
+        height: 12
+        count: 28
+        barWidth: 3
+        gap: (width - count * barWidth) / (count - 1)
+        hang: true
+        rest: 0.2
+        opacity: 0.85
+        running: visible && island.visible
+        playing: island.playing
+        color: island.glow
     }
 
     // ---- tucking into the top edge -------------------------------------------------------------
     Timer {
         interval: Math.max(1, island.dockAfter) * 1000
         running: island.visible && island.dockAfter > 0 && island.hasTrack && !island.docked
-                 && !island.expanded && !pillHover.hovered
+                 && !island.expanded && !pillHover.hovered && !island.notchStyle
         onTriggered: island.docked = true
     }
     // a new song shows itself before the island tucks away again
@@ -533,42 +564,40 @@ Window {
         target: player
         function onTrackChanged() { island.docked = false }
     }
-    // the inward curves on either side, where the island flows into the edge of the screen
+    // the inward curves on either side, where the island flows into the edge of the screen:
+    // they grow out of the pill as it reaches the edge and shrink back as it comes down
     readonly property color earColor: style === "glass" ? Qt.rgba(0, 0, 0, 0.62) : "#0b0b0c"
+    readonly property real earSize: ear * clamp(dock)
     Shape {
-        x: pill.x - island.ear
+        x: pill.x - island.earSize
         y: pill.y
-        width: island.ear
-        height: island.ear
-        opacity: island.docked ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 260 } }
+        width: island.earSize
+        height: island.earSize
+        visible: island.earSize > 0.5
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             fillColor: island.earColor
             strokeColor: "transparent"
             startX: 0; startY: 0
-            PathLine { x: island.ear; y: 0 }
-            PathLine { x: island.ear; y: island.ear }
-            PathArc { x: 0; y: 0; radiusX: island.ear; radiusY: island.ear; direction: PathArc.Counterclockwise }
+            PathLine { x: island.earSize; y: 0 }
+            PathLine { x: island.earSize; y: island.earSize }
+            PathArc { x: 0; y: 0; radiusX: island.earSize; radiusY: island.earSize; direction: PathArc.Counterclockwise }
         }
     }
     Shape {
         x: pill.x + pill.width
         y: pill.y
-        width: island.ear
-        height: island.ear
-        opacity: island.docked ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 260 } }
+        width: island.earSize
+        height: island.earSize
+        visible: island.earSize > 0.5
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             fillColor: island.earColor
             strokeColor: "transparent"
-            startX: island.ear; startY: 0
+            startX: island.earSize; startY: 0
             PathLine { x: 0; y: 0 }
-            PathLine { x: 0; y: island.ear }
-            PathArc { x: island.ear; y: 0; radiusX: island.ear; radiusY: island.ear; direction: PathArc.Clockwise }
+            PathLine { x: 0; y: island.earSize }
+            PathArc { x: island.earSize; y: 0; radiusX: island.earSize; radiusY: island.earSize; direction: PathArc.Clockwise }
         }
     }
 

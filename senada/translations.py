@@ -211,6 +211,8 @@ ID = {
     "The sung line slides in under the title; a thin line along the bottom shows how far the song is.": "Baris yang dinyanyikan bergeser masuk di bawah judul; garis tipis di bagian bawah menunjukkan progres lagu.",
     "The album cover, blurred, behind the island and lit with the song's colour.": "Sampul album yang diburamkan di belakang island, disinari warna lagu.",
     "A black island with the time and play / pause in a ring that fills up as the song plays.": "Island hitam dengan waktu dan tombol putar / jeda di dalam cincin yang terisi seiring lagu diputar.",
+    "Vinyl notch": "Notch vinyl",
+    "Always tucked into the top edge: the cover, the sung line and a spinning record, with sound bars under it. Point at it to open the controls and the lyrics.": "Selalu menempel di tepi atas: sampul, baris yang dinyanyikan, dan piringan hitam yang berputar, dengan batang suara di bawahnya. Arahkan kursor untuk membuka kontrol dan lirik.",
     "Magazine": "Majalah",
     "A magazine poster: the cover large and sharp, the title huge and upright beside it, the sung line as a pull quote.": "Poster majalah: sampul besar dan tajam, judul raksasa berdiri tegak di sampingnya, baris yang dinyanyikan sebagai kutipan.",
     "Volume": "Volume",

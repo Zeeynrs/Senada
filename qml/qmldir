@@ -76,3 +76,6 @@ StreakEmblem 1.0 StreakEmblem.qml
 StreakCard 1.0 StreakCard.qml
 VinylSpinner 1.0 VinylSpinner.qml
 MusicNoteBurst 1.0 MusicNoteBurst.qml
+IslandNotch 1.0 IslandNotch.qml
+LyricTicker 1.0 LyricTicker.qml
+SoundBars 1.0 SoundBars.qml
