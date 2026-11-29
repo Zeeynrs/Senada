@@ -10,19 +10,49 @@ CHANGELOG = [
     {
         "version": "next",
         "date": "",
+        "en": {"new": [], "fixed": []},
+        "id": {"new": [], "fixed": []},
+    },
+    {
+        "version": "1.2.0",
+        "date": "2026-11-29",
         "en": {
             "new": [
+                "Karaoke lyrics fill smoothly inside the letters. Choose how the sung words move (Wipe, Rise or Pop) "
+                "and how the lines move on (Slide, Spring or No motion) in Settings → Lyrics.",
+                "Three dots show an instrumental break and the intro before the first line. Depth blur can soften "
+                "the lines away from the sung one.",
+                "Word-by-word lyrics from NetEase for many more songs. Automatic now prefers lyrics timed word by "
+                "word, also for downloaded songs.",
+                "New Vinyl notch mini player: always tucked into the top edge with the cover, the sung line and a "
+                "spinning record. Point at it for the controls and the lyrics.",
                 "Smaller updates on Windows: from the next version on, a release that changes only Senada itself "
                 "downloads a few hundred KB instead of the whole installer.",
             ],
-            "fixed": [],
+            "fixed": [
+                "Karaoke stays in step with the singer instead of running behind, also across instrumental breaks.",
+                "The mini player comes back down from the top edge in one smooth motion, without the cover flickering.",
+                "More room between settings and between the groups in the Settings sidebar.",
+            ],
         },
         "id": {
             "new": [
+                "Lirik karaoke terisi mulus di dalam huruf. Pilih gerakan kata yang dinyanyikan (Sapuan, Naik, atau "
+                "Denyut) dan gerakan baris (Geser, Pegas, atau Tanpa) di Pengaturan → Lirik.",
+                "Tiga titik menandai jeda musik dan intro sebelum baris pertama. Blur kedalaman bisa mengaburkan "
+                "baris yang jauh dari baris yang dinyanyikan.",
+                "Lirik per kata dari NetEase untuk lebih banyak lagu. Otomatis kini mendahulukan lirik yang punya "
+                "waktu per kata, juga untuk lagu unduhan.",
+                "Pemutar mini baru Notch vinyl: selalu menyatu dengan tepi atas, berisi sampul, baris yang "
+                "dinyanyikan, dan piringan yang berputar. Arahkan kursor untuk kontrol dan lirik.",
                 "Update lebih kecil di Windows: mulai versi berikutnya, rilis yang hanya mengubah Senada sendiri "
                 "cukup mengunduh beberapa ratus KB, bukan seluruh installer.",
             ],
-            "fixed": [],
+            "fixed": [
+                "Karaoke mengikuti penyanyi dan tidak lagi tertinggal, juga melewati jeda musik.",
+                "Pemutar mini turun dari tepi atas dalam satu gerakan mulus, tanpa sampul berkedip.",
+                "Jarak antar pengaturan dan antar kelompok di sidebar Pengaturan lebih lega.",
+            ],
         },
     },
     {
