@@ -202,7 +202,7 @@ Item {
     }
     Row {
         visible: lv.showSource && lyrics.synced && lyrics.status === "ready"
-        anchors.right: lvShareBtn.left
+        anchors.right: karaokeBtn.left
         anchors.rightMargin: 6
         anchors.verticalCenter: sourceButton.verticalCenter
         spacing: 2
@@ -236,6 +236,20 @@ Item {
             tip: I18n.t("Lyrics later (+0.5s)")
             onClicked: lyrics.adjustOffset(500)
         }
+    }
+    // karaoke mode: the singer's voice taken out, to sing along (senada/effects.py)
+    IconButton {
+        id: karaokeBtn
+        readonly property bool on: typeof effects !== "undefined" && effects !== null && effects.karaoke
+        anchors.right: lvShareBtn.left
+        anchors.rightMargin: 4
+        anchors.verticalCenter: sourceButton.verticalCenter
+        visible: lv.showSource && lyrics.status === "ready" && typeof effects !== "undefined" && effects !== null
+        iconName: "mic"; size: 16
+        active: on
+        tint: on ? "#ffffff" : Qt.rgba(1, 1, 1, 0.55)
+        tip: on ? I18n.t("Bring the vocals back") : I18n.t("Karaoke: take the vocals out")
+        onClicked: effects.toggleKaraoke()
     }
     IconButton {
         id: lvShareBtn

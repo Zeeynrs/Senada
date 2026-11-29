@@ -14,6 +14,9 @@ CHANGELOG = [
             "new": [
                 "Import playlists and albums from Apple Music, Deezer, TIDAL and SoundCloud by link, like Spotify: "
                 "each song is matched on YouTube Music. Their links also work in search.",
+                "Karaoke mode: the microphone under the lyrics takes the singer's voice out, so you can sing along.",
+                "Listen together: friends scan a code of their own and add songs to the queue from their phones, "
+                "with their name next to each song.",
             ],
             "fixed": [],
         },
@@ -21,6 +24,9 @@ CHANGELOG = [
             "new": [
                 "Impor playlist dan album dari Apple Music, Deezer, TIDAL, dan SoundCloud lewat link, seperti Spotify: "
                 "setiap lagu dicocokkan di YouTube Music. Link-nya juga bisa dipakai di pencarian.",
+                "Mode karaoke: tombol mikrofon di bawah lirik menghilangkan suara penyanyi, jadi kamu bisa ikut bernyanyi.",
+                "Dengar bareng: teman memindai kode khusus dan menambahkan lagu ke antrean dari HP mereka, "
+                "dengan nama mereka di samping setiap lagu.",
             ],
             "fixed": [],
         },

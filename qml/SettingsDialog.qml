@@ -75,7 +75,8 @@ Popup {
           words: ["Scrobbling", "Scrobble", "Last.fm", "Libre.fm", "Connect", "Disconnect"] },
         { group: "Integrations", key: "remote", icon: "smartphone", title: "Phone remote",
           desc: "Control Senada from your phone's browser.",
-          words: ["Phone", "Remote", "QR", "Phone remote", "Control from your phone", "New link", "Copy link"] },
+          words: ["Phone", "Remote", "QR", "Phone remote", "Control from your phone", "New link", "Copy link",
+                  "Listen together", "Friends", "Party", "Guests"] },
         { group: "Your music", key: "profile", icon: "person", title: "Profile",
           desc: "Your name, and the music kept on this device without an account.",
           words: ["Display name", "Name", "Account"] },
@@ -1635,6 +1636,57 @@ Popup {
                             NButton { text: I18n.t("Copy link"); onClicked: session.copy(remote.url) }
                             NButton { text: I18n.t("Refresh IP"); onClicked: remote.refresh() }
                             NButton { text: I18n.t("New link"); onClicked: remote.newLink() }
+                        }
+                    }
+                }
+            }
+            SettingRow {
+                Layout.topMargin: dlg.followGap
+                label: I18n.t("Listen together")
+                hint: I18n.t("Friends on the same Wi-Fi scan a code of their own and add songs to the queue with their name. They cannot pause, skip or change the volume, and each phone has at most 3 songs waiting.")
+                NSwitch {
+                    checked: remote.party
+                    onToggled: remote.party = checked
+                }
+            }
+            SettingBlock {
+                visible: remote.party
+                Layout.topMargin: dlg.followGap
+                label: I18n.t("Code for your friends")
+                hint: I18n.t("Show this code to the people listening with you. A new link stops the old one.")
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 22
+                    Rectangle {
+                        visible: remote.guestQr !== ""
+                        implicitWidth: 196
+                        implicitHeight: 196
+                        radius: 14
+                        color: "#ffffff"
+                        Image {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            source: remote.guestQr
+                            sourceSize: Qt.size(180, 180)
+                            smooth: false
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Label {
+                            Layout.fillWidth: true
+                            text: remote.guestUrl
+                            wrapMode: Text.WrapAnywhere
+                            font.pixelSize: 13
+                            color: Theme.dim
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            NButton { text: I18n.t("Copy link"); onClicked: session.copy(remote.guestUrl) }
+                            NButton { text: I18n.t("Refresh IP"); onClicked: remote.refresh() }
+                            NButton { text: I18n.t("New link"); onClicked: remote.newGuestLink() }
                         }
                     }
                 }

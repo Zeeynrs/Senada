@@ -6,22 +6,33 @@ next, seeking, the volume and like. Every address carries a random key (kept in 
 so a phone's bookmark keeps working; "New link" makes another one and the old link stops),
 so only someone with the QR code or the link can use it. No app on the phone, no account.
 
+Listen together (Settings → Phone remote) gives friends a link of their own: on its page they
+see the song, the queue and the lyrics, search YouTube Music and add songs to the queue with
+their name. They cannot play, pause, skip, seek or change the volume, only songs they found
+on that page can be added, and each phone (its address on the network) has at most
+WAITING_MAX songs waiting at a time and searches at most once every SEARCH_EVERY seconds.
+The guest link has its own key, so it can be renewed without touching the remote's.
+
 The server runs on its own thread; commands go to the player on the Qt thread through a
 queued signal, and the page reads a copy of the player's state made on the Qt thread.
 """
 
 import json
 import logging
+import re
 import secrets
 import socket
 import threading
+import time
 import urllib.parse
+from collections import Counter, OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PySide6.QtCore import Property, QObject, Qt, Signal, Slot
 
 from . import qrcode
 from .i18n import tr
+from .remote_guest_page import GUEST_PAGE
 from .remote_page import PAGE
 
 try:
@@ -35,6 +46,31 @@ PORT = 8765
 PORTS_TRIED = 10
 COMMANDS = ("toggle", "next", "previous", "seek", "volume", "shuffle", "repeat", "like",
             "skip", "play_queue", "remove_queue", "clear_queue", "autoplay")
+# listen together
+NAME_MAX = 24        # characters of a guest's name
+WAITING_MAX = 3      # songs one phone may have waiting in the queue
+SEARCH_MAX = 20      # songs shown for a search
+OFFERED_MAX = 400    # songs found for guests that they may add (the latest)
+QUERY_MAX = 100      # characters of a search
+SEARCH_EVERY = 1.0   # seconds between two searches from one phone
+
+
+def search_tracks(query: str) -> list[dict]:
+    """Songs on YouTube Music for a guest's search (blocking; one request, songs only)."""
+    from . import ytmusic
+    return ytmusic.search_tracks(query) or []
+
+
+def guest_song(t: dict) -> dict:
+    image = t.get("imageSmall") or t.get("image") or ""
+    return {"uri": t.get("uri", ""), "name": t.get("name", ""), "artists": t.get("artists", ""),
+            "image": image if image.startswith("https://") else "", "durationMs": int(t.get("durationMs") or 0)}
+
+
+def clean_name(name) -> str:
+    """A guest's name as shown in Senada: one line, short, and no markup (Qt would read it)."""
+    name = re.sub(r"\s+", " ", re.sub(r"[<>]", "", str(name or ""))).strip()
+    return name[:NAME_MAX].strip() or "Guest"
 
 
 def lan_address() -> str:
@@ -57,8 +93,8 @@ def lan_address() -> str:
     return "127.0.0.1"
 
 
-def page_html() -> bytes:
-    return PAGE.encode("utf-8")
+def page_html(role: str = "host") -> bytes:
+    return (GUEST_PAGE if role == "guest" else PAGE).encode("utf-8")
 
 
 def snapshot(state: dict, position: int) -> dict:
@@ -78,9 +114,30 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # no console noise
         logger.debug("remote: " + fmt, *args)
 
+    def _query(self) -> dict:
+        return urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+
+    def _role(self) -> str:
+        """"host" (the remote's key), "guest" (the guest link's key), or "" (neither)."""
+        key = (self._query().get("k") or [""])[0].encode("utf-8")
+        if self.remote.host_on and secrets.compare_digest(key, self.remote.key.encode("utf-8")):
+            return "host"
+        if self.remote.party_on and secrets.compare_digest(key, self.remote.guest_key.encode("utf-8")):
+            return "guest"
+        return ""
+
     def _authorized(self) -> bool:
-        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-        return secrets.compare_digest((query.get("k") or [""])[0], self.remote.key)
+        return self._role() == "host"
+
+    def _body(self):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if not 0 <= length <= 4096:
+                return None
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except ValueError:
+            return None
+        return body if isinstance(body, dict) else None
 
     def _send(self, code, body: bytes, kind="application/json"):
         self.send_response(code)
@@ -93,27 +150,44 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urllib.parse.urlsplit(self.path).path
-        if not self._authorized():
+        role = self._role()
+        if not role:
             self._send(403, b"This link is not valid any more: scan the QR code in Senada again.", "text/plain; charset=utf-8")
         elif route == "/":
-            self._send(200, page_html(), "text/html; charset=utf-8")
+            self._send(200, page_html(role), "text/html; charset=utf-8")
         elif route == "/api/state":
             self._send(200, json.dumps(self.remote.state()).encode())
         elif route == "/api/queue":
             self._send(200, json.dumps(self.remote.queue_state()).encode())
         elif route == "/api/lyrics":
             self._send(200, json.dumps(self.remote.lyrics_state()).encode())
+        elif route == "/api/search":
+            query = (self._query().get("q") or [""])[0]
+            found = self.remote.search(query, self.client_address[0])
+            if found is None:
+                self._send(429, json.dumps({"error": "One search at a time, please."}).encode())
+            else:
+                self._send(200, json.dumps({"tracks": found}).encode())
         else:
             self._send(404, b"{}")
 
     def do_POST(self):
-        if not self._authorized() or urllib.parse.urlsplit(self.path).path != "/api/cmd":
+        route = urllib.parse.urlsplit(self.path).path
+        role = self._role()
+        if route == "/api/request" and role:
+            body = self._body()
+            if body is None:
+                self._send(400, b"{}")
+                return
+            # the phone is its address on the network (an id the page sends could be changed at will)
+            code, answer = self.remote.request(body.get("uri"), body.get("name"), self.client_address[0])
+            self._send(code, json.dumps(answer).encode())
+            return
+        if role != "host" or route != "/api/cmd":
             self._send(403, b"{}")
             return
-        try:
-            length = min(int(self.headers.get("Content-Length") or 0), 4096)
-            body = json.loads(self.rfile.read(length) or b"{}")
-        except ValueError:
+        body = self._body()
+        if body is None:
             self._send(400, b"{}")
             return
         cmd = body.get("cmd")
@@ -128,6 +202,7 @@ class Remote(QObject):
     changed = Signal()
     toast = Signal(str)
     command = Signal(str, object)   # from the server thread, handled on the Qt thread
+    requested = Signal(object, str, str)   # a guest's song, name and phone (server thread -> Qt thread)
 
     def __init__(self, player, settings, lyrics=None, parent=None):
         super().__init__(parent)
@@ -140,7 +215,12 @@ class Remote(QObject):
         self._snap = {}
         self._queue_snap = {"current": {}, "queue": [], "autoplay": False}
         self._lyrics_snap = {"status": "idle", "synced": False, "current": -1, "offset": 0, "lines": []}
+        self._offered = OrderedDict()   # songs found for guests: uri -> track
+        self._waiting = Counter()       # songs waiting in the queue, per guest's phone
+        self._pending = Counter()       # songs asked for that are not in the queue yet
+        self._searched = {}             # when each phone last searched (time.monotonic())
         self.command.connect(self._on_command, Qt.ConnectionType.QueuedConnection)
+        self.requested.connect(self._on_request, Qt.ConnectionType.QueuedConnection)
         player.stateChanged.connect(self._refresh)
         player.positionChanged.connect(self._refresh)
         if hasattr(player, "queueChanged"):
@@ -155,18 +235,34 @@ class Remote(QObject):
         self._refresh()
         self._refresh_queue()
         self._refresh_lyrics()
-        if self.settings["remote"]:
+        if self.host_on or self.party_on:
             self._start()
 
     # ---- the player's side --------------------------------------------------------------------
 
     @property
     def key(self) -> str:
-        key = self.settings["remote_key"]
+        key = self.settings.get("remote_key")
         if not key:
             key = secrets.token_urlsafe(12)
             self.settings["remote_key"] = key
         return key
+
+    @property
+    def guest_key(self) -> str:
+        key = self.settings.get("remote_guest_key")
+        if not key:
+            key = secrets.token_urlsafe(12)
+            self.settings["remote_guest_key"] = key
+        return key
+
+    @property
+    def host_on(self) -> bool:
+        return bool(self.settings.get("remote"))
+
+    @property
+    def party_on(self) -> bool:
+        return bool(self.settings.get("remote_party"))
 
     def state(self) -> dict:
         with self._lock:
@@ -204,6 +300,7 @@ class Remote(QObject):
                     "name": t.get("name", ""),
                     "artists": t.get("artists", ""),
                     "durationMs": int(t.get("durationMs") or 0),
+                    "addedBy": t.get("addedBy", ""),
                 }
                 for i, t in enumerate(upcoming) if isinstance(t, dict)
             ],
@@ -211,8 +308,10 @@ class Remote(QObject):
             "shuffle": bool(st.get("shuffle")),
             "repeat": st.get("repeat", "off"),
         }
+        waiting = Counter(t.get("addedByDevice") for t in upcoming if isinstance(t, dict) and t.get("addedByDevice"))
         with self._lock:
             self._queue_snap = q_snap
+            self._waiting = waiting
 
     def _refresh_lyrics(self):
         lyr = self.lyrics
@@ -262,6 +361,55 @@ class Remote(QObject):
         elif cmd == "autoplay" and hasattr(p, "setAutoplay"):
             p.setAutoplay(bool(value) if isinstance(value, bool) else not getattr(p, "autoplay", False))
 
+    # ---- listen together ---------------------------------------------------------------------
+
+    def search(self, query, phone: str = "") -> list[dict] | None:
+        """Songs for a guest's search (server thread), None when that phone searches too fast.
+        Only songs found this way may be added afterwards."""
+        query = str(query or "").strip()[:QUERY_MAX]
+        if not query:
+            return []
+        now = time.monotonic()
+        with self._lock:
+            if phone and now - self._searched.get(phone, -SEARCH_EVERY) < SEARCH_EVERY:
+                return None
+            self._searched[phone] = now
+        try:
+            found = search_tracks(query)
+        except Exception as e:  # noqa: BLE001 (no internet, YouTube Music changed): no songs
+            logger.info("guest search failed: %s", e)
+            return []
+        songs = [t for t in found if isinstance(t, dict) and str(t.get("uri", "")).startswith("yt:track:")][:SEARCH_MAX]
+        with self._lock:
+            for t in songs:
+                self._offered[t["uri"]] = dict(t)
+                self._offered.move_to_end(t["uri"])
+            while len(self._offered) > OFFERED_MAX:
+                self._offered.popitem(last=False)
+        return [guest_song(t) for t in songs]
+
+    def request(self, uri, name, device) -> tuple[int, dict]:
+        """A guest adds a song they found (server thread): (HTTP status, answer). device: the
+        phone, its address on the network."""
+        device = re.sub(r"[^\w.:-]", "", str(device))[:64] or "guest"
+        with self._lock:
+            track = self._offered.get(uri) if isinstance(uri, str) else None
+            if track is None:
+                return 400, {"error": "Search for the song first."}
+            if self._waiting[device] + self._pending[device] >= WAITING_MAX:
+                return 429, {"error": f"You have {WAITING_MAX} songs waiting. Add more when one has played."}
+            self._pending[device] += 1
+        self.requested.emit(dict(track), clean_name(name), device)
+        return 200, {"ok": True}
+
+    def _on_request(self, track, who, device):
+        if hasattr(self.player, "addRequest"):
+            self.player.addRequest(track, who, device)
+            self.toast.emit(tr("{name} added “{song}”", name=who, song=track.get("name", "")))
+        self._refresh_queue()   # the song now counts in the queue …
+        with self._lock:        # … so it no longer has to count as asked for
+            self._pending[device] = max(0, self._pending[device] - 1)
+
     # ---- the server ---------------------------------------------------------------------------
 
     def _start(self):
@@ -284,6 +432,13 @@ class Remote(QObject):
         logger.info("phone remote on port %d", port)
         return True
 
+    def _sync_server(self) -> bool:
+        """The server runs while the remote or listening together is on."""
+        if self.host_on or self.party_on:
+            return self._start()
+        self._stop()
+        return True
+
     def _stop(self):
         if self._server is not None:
             self._server.shutdown()
@@ -297,29 +452,59 @@ class Remote(QObject):
 
     @Property(bool, notify=changed)
     def enabled(self):
-        return self._server is not None
+        return self.host_on and self._server is not None
 
     @enabled.setter
     def enabled(self, on):
         on = bool(on)
         if on == self.enabled:
             return
-        ok = self._start() if on else (self._stop() or True)
-        self.settings["remote"] = on and ok
+        self.settings["remote"] = on
+        if not self._sync_server():
+            self.settings["remote"] = False
         self.changed.emit()
+
+    @Property(bool, notify=changed)
+    def party(self):
+        """Listen together: friends add songs from their phones with the guest link."""
+        return self.party_on and self._server is not None
+
+    @party.setter
+    def party(self, on):
+        on = bool(on)
+        if on == self.party:
+            return
+        self.settings["remote_party"] = on
+        if on:
+            _ = self.guest_key   # made now, so the link is known before the first phone asks
+        if not self._sync_server():
+            self.settings["remote_party"] = False
+        self.changed.emit()
+
+    def _link(self, key: str) -> str:
+        return f"http://{lan_address()}:{self._port}/?k={key}" if self._port else ""
 
     @Property(str, notify=changed)
     def url(self):
-        if not self._port:
-            return ""
-        return f"http://{lan_address()}:{self._port}/?k={self.key}"
+        return self._link(self.key) if self.enabled else ""
+
+    @Property(str, notify=changed)
+    def guestUrl(self):
+        return self._link(self.guest_key) if self.party else ""
 
     @Property(str, notify=changed)
     def qr(self):
         """The link as a QR code (an SVG data URI for an Image)."""
-        if not self._port:
+        return self._qr(self.url)
+
+    @Property(str, notify=changed)
+    def guestQr(self):
+        return self._qr(self.guestUrl)
+
+    @staticmethod
+    def _qr(url: str) -> str:
+        if not url:
             return ""
-        url = self.url
         if segno is not None:
             return segno.make(url, error="m").svg_data_uri(scale=6, border=2, dark="#000000", light="#ffffff")
         try:
@@ -336,4 +521,10 @@ class Remote(QObject):
     def newLink(self):
         """A new key: the old link (and phones that kept it) stop working."""
         self.settings["remote_key"] = secrets.token_urlsafe(12)
+        self.changed.emit()
+
+    @Slot()
+    def newGuestLink(self):
+        """A new guest key: friends with the old guest link can no longer add songs."""
+        self.settings["remote_guest_key"] = secrets.token_urlsafe(12)
         self.changed.emit()

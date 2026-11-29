@@ -234,6 +234,9 @@ class CrossfadeEngine(QObject):
     def set_skip_silence(self, on):
         self._broadcast("set_skip_silence", on)
 
+    def set_karaoke(self, on):
+        self._broadcast("set_karaoke", on)
+
     def set_position_step(self, ms):
         self._broadcast("set_position_step", ms)
 

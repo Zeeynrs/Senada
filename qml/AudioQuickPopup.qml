@@ -180,6 +180,13 @@ Popup {
             NSwitch { checked: effects.normalize; onToggled: effects.setNormalize(checked) }
         }
 
+        // karaoke mode: the singer's voice taken out until Senada closes
+        RowLayout {
+            Layout.fillWidth: true
+            Label { Layout.fillWidth: true; text: I18n.t("Remove vocals (karaoke)"); font.pixelSize: 13 }
+            NSwitch { checked: effects.karaoke; onToggled: effects.setKaraoke(checked) }
+        }
+
         NButton {
             Layout.fillWidth: true
             text: I18n.t("Audio settings…")

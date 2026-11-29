@@ -6,6 +6,8 @@ in one style shows in the others and survives a restart. Saving waits a moment s
 dragging a slider does not write the settings file on every step. Every change also goes
 straight to the audio engine (mpv): the bands as an equalizer filter, the tempo as its speed.
 Even loudness and skipping silence are switched in Settings → Audio and kept here as well.
+Karaoke mode (the voice taken out) is switched from the lyrics and the audio menu; it is not
+kept for the next start, so Senada never opens with the singer gone.
 """
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
@@ -23,7 +25,8 @@ MAX_DB = 12
 TEMPO_MIN, TEMPO_MAX = 0.5, 2.0
 # flat by default: the sound is left as it is until the user changes it
 DEFAULTS = {"enabled": True, "preset": "Flat", "bands": PRESETS["Flat"], "tempo": 1.0, "keepPitch": False,
-            "normalize": False, "skipSilence": False, "crossfade": 0, "customPresets": {}}
+            "normalize": False, "skipSilence": False, "crossfade": 0, "customPresets": {}, "karaoke": False}
+NOT_KEPT = ("karaoke",)  # effects that last until Senada closes
 CROSSFADE_MAX = 12  # seconds (see crossfade.py)
 
 
@@ -44,7 +47,7 @@ class AudioEffects(QObject):
         self.settings = settings
         self.engine = engine
         saved = settings["effects"] or {}
-        self._state = {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+        self._state = {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS and k not in NOT_KEPT}}
         bands = self._state["bands"]
         if not isinstance(bands, list) or len(bands) != len(BANDS):
             self._state["bands"] = list(DEFAULTS["bands"])
@@ -64,9 +67,11 @@ class AudioEffects(QObject):
         self.engine.set_skip_silence(bool(self._state["skipSilence"]))
         if hasattr(self.engine, "set_crossfade"):
             self.engine.set_crossfade(int(self._state["crossfade"] or 0))
+        if hasattr(self.engine, "set_karaoke"):
+            self.engine.set_karaoke(bool(self._state["karaoke"]))
 
     def _save(self):
-        self.settings["effects"] = dict(self._state)
+        self.settings["effects"] = {k: v for k, v in self._state.items() if k not in NOT_KEPT}
 
     def _update(self, **values):
         changed = {k: v for k, v in values.items() if self._state.get(k) != v}
@@ -196,6 +201,19 @@ class AudioEffects(QObject):
     @Slot(bool)
     def setSkipSilence(self, on):
         self._update(skipSilence=bool(on))
+
+    @Property(bool, notify=changed)
+    def karaoke(self):
+        """The singer's voice taken out of the song, to sing along to the lyrics."""
+        return bool(self._state["karaoke"])
+
+    @Slot(bool)
+    def setKaraoke(self, on):
+        self._update(karaoke=bool(on))
+
+    @Slot()
+    def toggleKaraoke(self):
+        self._update(karaoke=not self._state["karaoke"])
 
     @Property(int, notify=changed)
     def crossfade(self):

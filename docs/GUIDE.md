@@ -61,6 +61,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 - **Equalizer** (six bands and presets) and **tempo**, with or without keeping the pitch.
 - **Even out loudness**: every song plays at about the same volume (−14 LUFS).
 - **Skip silence**: long silences at the start or end of a song go by in a flash, and the lyrics stay in time.
+- **Karaoke mode**: the microphone under the lyrics (or *Remove vocals* in the audio menu) takes the singer's voice out, so you can sing along. The bass stays; how much of the voice goes depends on how the song is mixed. It switches off when Senada closes.
 - **Sleep timer**: the moon in the player bar stops the music after 15 minutes to 2 hours, or at the end of the song, fading out gently.
 - **Crossfade**: the next song fades in over the last 1–12 seconds of the one playing (off: gapless).
 
@@ -87,6 +88,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 - **Discord Rich Presence** (optional): "Listening to Senada" with the song, cover and a progress bar on your profile.
 - **Scrobbling** to Libre.fm (and Last.fm) from *Settings → Scrobbling*.
 - **Phone remote**: scan a QR code in *Settings → Phone remote* and control Senada from your phone's browser on the same Wi-Fi.
+- **Listen together**: friends scan a code of their own (*Settings → Phone remote → Listen together*), search for songs and add them to the queue with their name. They cannot pause, skip or change the volume, and each phone has at most 3 songs waiting.
 - **Your stats**: minutes listened, top songs and artists, per day or month, counted on this device only. The daily streak has a glowing vinyl emblem that evolves at **1, 7, 30, 100, 200 and 500 days**. It lights up after a qualifying listen today (30 seconds, or half of a shorter song), including while the song is still playing. Until then it stays dormant, even if yesterday's streak is still connected. Your personal best and next evolution are shown beside it.
 
 </details>
@@ -388,6 +390,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 - **Equalizer** (enam pita dan preset) dan **tempo**, dengan atau tanpa mempertahankan nada.
 - **Samakan kerasnya suara**: setiap lagu diputar dengan volume yang kurang lebih sama (−14 LUFS).
 - **Lewati hening**: bagian hening yang panjang di awal atau akhir lagu dilewati dalam sekejap, dan lirik tetap sinkron.
+- **Mode karaoke**: tombol mikrofon di bawah lirik (atau *Hapus vokal* di menu audio) menghilangkan suara penyanyi, jadi kamu bisa ikut bernyanyi. Bass tetap ada; seberapa banyak vokal yang hilang tergantung mixing lagunya. Mode ini mati saat Senada ditutup.
 - **Timer tidur**: ikon bulan di player bar menghentikan musik setelah 15 menit sampai 2 jam, atau di akhir lagu, dengan volume yang mengecil perlahan.
 - **Crossfade**: lagu berikutnya masuk perlahan di 1–12 detik terakhir lagu yang sedang diputar (mati: tanpa jeda).
 
@@ -414,6 +417,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 - **Discord Rich Presence** (opsional): "Listening to Senada" beserta lagu, sampul, dan bilah progres di profilmu.
 - **Scrobbling** ke Libre.fm (dan Last.fm) dari *Pengaturan → Scrobbling*.
 - **Remote HP**: scan kode QR di *Pengaturan → Remote HP* dan kontrol Senada dari browser HP di Wi-Fi yang sama.
+- **Dengar bareng**: teman memindai kode khusus (*Pengaturan → Remote HP → Dengar bareng*), mencari lagu, dan menambahkannya ke antrean dengan nama mereka. Mereka tidak bisa menjeda, melewati lagu, atau mengubah volume, dan tiap HP paling banyak punya 3 lagu yang menunggu.
 - **Statistikmu**: menit mendengarkan, lagu dan artis teratas, per hari atau per bulan, dihitung di perangkat ini saja. Streak harian memiliki lambang piringan hitam berpijar yang berevolusi pada **1, 7, 30, 100, 200, dan 500 hari**. Lambang menyala setelah mendengarkan hari ini memenuhi syarat (30 detik, atau separuh lagu pendek), termasuk saat lagu masih diputar. Sebelumnya lambang tetap redup, meskipun streak kemarin masih tersambung. Rekor dan evolusi berikutnya ditampilkan di sampingnya.
 
 </details>

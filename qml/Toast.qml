@@ -24,6 +24,7 @@ Rectangle {
         id: label
         anchors.centerIn: parent
         width: Math.min(implicitWidth, t.width - 40)
+        textFormat: Text.PlainText   // messages can carry names and titles from outside (a guest's name)
         elide: Text.ElideRight
         font.pixelSize: 13
         font.weight: Font.DemiBold

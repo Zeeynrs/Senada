@@ -57,7 +57,7 @@ def _build_key(name: str) -> str:
 LASTFM_API_KEY = (os.environ.get("SENADA_LASTFM_API_KEY") or _build_key("LASTFM_API_KEY")).strip()
 LASTFM_API_SECRET = (os.environ.get("SENADA_LASTFM_API_SECRET") or _build_key("LASTFM_API_SECRET")).strip()
 # never written to a backup file (see Settings.snapshot)
-PRIVATE_SETTINGS = ("scrobble_session", "remote_key")
+PRIVATE_SETTINGS = ("scrobble_session", "remote_key", "remote_guest_key")
 
 AUDIO_FORMATS = {
     "best": "bestaudio[ext=m4a]/bestaudio/best",
@@ -113,6 +113,8 @@ DEFAULTS = {
     "scrobble_session": "",  # the service's session key; kept out of backups
     "remote": False,  # the phone remote (see remote.py)
     "remote_key": "",  # the random key in its link; kept out of backups
+    "remote_party": False,  # listen together: friends add songs with the guest link (see remote.py)
+    "remote_guest_key": "",  # the random key in the guest link; kept out of backups
     "local_folders": [],  # folders of music files on this computer (see localfiles.py)
     "window_maximized": True,  # Senada opens maximized (it remembers how the window was left)
     "close_to_tray": True,  # with the tray icon, closing the window leaves Senada playing there

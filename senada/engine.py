@@ -73,13 +73,34 @@ SILENCE_LABEL = "senada-silence"
 SILENCE_GRAPH = "silencedetect=n=-50dB:d=1.5"
 SKIP_SPEED = 8.0  # mpv's time stretcher mutes above 8x anyway
 
+# ---- karaoke: the voice taken out -------------------------------------------------------------
+# A voice is mixed in the middle, the same in both channels, and so are the bass and the kick.
+# The song is split in three (steep 4-pole crossovers, so little of the voice leaks around):
+#   below 180 Hz       as it is, so the beat stays
+#   180 Hz - 7.5 kHz   the voice's range: each channel minus the other, which takes out what is
+#                      in the very centre (about -52 dB) and keeps what is not, at a level close
+#                      to the song's (the middle no longer drags it down and dulls it)
+#   above 7.5 kHz      as it is, so cymbals and the song's air stay bright
+# A limiter catches the peaks the difference can make. What is not in the centre stays (reverb,
+# wide backing vocals), and a mono song keeps only its bass and its highs.
+KARAOKE_LABEL = "senada-karaoke"
+KARAOKE_GRAPH = ("asplit=3[voice][bass][air];"
+                 "[voice]highpass=f=180,highpass=f=180,lowpass=f=7500,lowpass=f=7500,"
+                 "pan=stereo|c0=c0-c1|c1=c1-c0[sides];"
+                 "[bass]lowpass=f=180,lowpass=f=180[low];"
+                 "[air]highpass=f=7500,highpass=f=7500[high];"
+                 "[sides][low][high]amix=inputs=3:normalize=0,alimiter=limit=0.97:level=0")
 
-def filter_chain(normalize: bool, skip_silence: bool, eq_gains) -> str:
+
+def filter_chain(normalize: bool, skip_silence: bool, eq_gains, karaoke: bool = False) -> str:
     """mpv's audio filter list for these effects ("" for none). Silence is looked for in the
-    song as it is, before loudness is evened out (that could lift a near-silence above the line)."""
+    song as it is, before loudness is evened out (that could lift a near-silence above the line).
+    The voice is taken out before the loudness is evened out, so what is left plays as loud."""
     chain = []
     if skip_silence:
         chain.append(f"@{SILENCE_LABEL}:lavfi=[{SILENCE_GRAPH}]")
+    if karaoke:
+        chain.append(f"@{KARAOKE_LABEL}:lavfi=[{KARAOKE_GRAPH}]")
     if normalize:
         chain.append(f"@{NORM_LABEL}:lavfi=[{NORM_GRAPH}]")
     if eq_gains is not None:
@@ -210,6 +231,7 @@ class AudioEngine(QObject):
         self._queued = ""    # url appended to mpv's playlist, played by mpv itself when the current file ends
         self._advanced = ""  # queued url mpv has already moved on to; the next play() of it is a no-op
         self._eq: list[float] | None = None  # equalizer band gains in dB (see effects.py), None: no equalizer
+        self._karaoke = False    # the voice taken out (KARAOKE_GRAPH)
         self._eq_built = False   # mpv has the equalizer filter
         self._eq_stale = False   # gains changed by filter commands since the filter was built
         self._af_built = False   # mpv has a filter list (equalizer, loudness, silence)
@@ -598,6 +620,12 @@ class AudioEngine(QObject):
                 self._end_skip()
             self._apply_filters()
 
+    def set_karaoke(self, on: bool):
+        """Take the singer's voice out (see KARAOKE_GRAPH)."""
+        if bool(on) != self._karaoke:
+            self._karaoke = bool(on)
+            self._apply_filters()
+
     def set_equalizer(self, gains_db: list[float] | None):
         """Band gains in dB (one per EQ_BANDS entry), or None to take the equalizer out.
 
@@ -617,7 +645,7 @@ class AudioEngine(QObject):
     def _apply_filters(self):
         """Give mpv the whole filter list for the current effects (it replaces the old one)."""
         self._eq_stale = False
-        chain = filter_chain(self._normalize, self._skip_silence, self._eq)
+        chain = filter_chain(self._normalize, self._skip_silence, self._eq, self._karaoke)
         if not chain:
             if self._af_built:
                 self._send_command(["af", "clr", ""])

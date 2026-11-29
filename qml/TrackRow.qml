@@ -236,6 +236,25 @@ Item {
                         color: Theme.like
                     }
                     Badge { visible: !!row.track.explicit; text: "E" }
+                    Rectangle {  // added from a friend's phone (Listen together)
+                        visible: !!row.track.addedBy
+                        width: addedByLabel.implicitWidth + 14
+                        height: 18
+                        radius: 9
+                        color: Theme.alpha(row.ink, 0.1)
+                        Label {
+                            id: addedByLabel
+                            anchors.centerIn: parent
+                            text: row.track.addedBy || ""
+                            textFormat: Text.PlainText   // a name a guest typed
+                            font.pixelSize: 11
+                            color: row.dimInk
+                        }
+                        HoverHandler { id: addedByHover }
+                        ToolTip.visible: addedByHover.hovered
+                        ToolTip.text: I18n.t("Added by {name}", { name: row.track.addedBy || "" })
+                        ToolTip.delay: 300
+                    }
                     DownloadButton {  // kept for offline, or on its way
                         visible: row.dl !== -2
                         track: row.track

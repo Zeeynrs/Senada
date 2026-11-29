@@ -853,6 +853,20 @@ class Player(QObject):
 
         self.worker.run(lambda: self._lookup(uri), on_done, lambda e: self.worker.error.emit(str(e)))
 
+    def addRequest(self, track: dict, who: str, device: str = ""):
+        """A song a friend added from their phone (Listen together, remote.py): at the end of the
+        queue with their name (and their phone, which the remote counts), or at once when nothing
+        is playing."""
+        item = {**dict(track), "addedBy": who, "addedByDevice": device}
+        if not self._queue and not self._state.get("hasTrack"):
+            self._start_queue([item], 0)
+            return
+        self._queue.append(item)
+        if self._unshuffled is not None:
+            self._unshuffled.append(item)
+        self.queueChanged.emit()
+        self._prefetch_next()
+
     @Slot(str)
     def playNext(self, uri):
         def on_done(t):
