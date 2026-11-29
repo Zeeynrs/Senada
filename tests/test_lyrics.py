@@ -64,5 +64,55 @@ class Parsing(unittest.TestCase):
         self.assertFalse(lyrics.CREDIT_RE.match("無敵の笑顔で荒らすメディア"))
 
 
+@unittest.skipIf(lyrics is None, "PySide6 is not installed")
+class LineEnds(unittest.TestCase):
+    """Lyrics timed per line: karaoke fills each line up to an estimated end of the singing,
+    not all the way to the next line (which may follow a long instrumental break)."""
+
+    def song(self, gaps, text="ten letter"):
+        lines, t = [], 0
+        for gap in gaps:
+            lines.append({"t": t, "text": text})
+            t += gap
+        return lines + [{"t": t, "text": text}]
+
+    def test_a_line_before_a_long_break_ends_with_the_singing(self):
+        # nine lines a second apart (100 ms a letter), then one before a 20 s break
+        lines = lyrics.with_line_ends(self.song([1000] * 9 + [20000]))
+        self.assertLessEqual(lines[9]["end"] - lines[9]["t"], 1500)
+
+    def test_lines_sung_back_to_back_keep_their_whole_gap(self):
+        lines = lyrics.with_line_ends(self.song([1000] * 10))
+        self.assertTrue(all(l["end"] == n["t"] for l, n in zip(lines, lines[1:])))
+
+    def test_an_end_never_passes_the_next_line(self):
+        lines = lyrics.with_line_ends(self.song([3000, 400, 3000, 3000, 9000, 3000]))
+        self.assertTrue(all(l["t"] < l["end"] <= n["t"] for l, n in zip(lines, lines[1:])))
+
+    def test_the_last_line_gets_an_estimate_too(self):
+        lines = lyrics.with_line_ends(self.song([1000] * 6))
+        self.assertTrue(0 < lines[-1]["end"] - lines[-1]["t"] <= 1500)
+
+    def test_word_timed_and_empty_lines_are_left_as_they_are(self):
+        timed = {"t": 0, "text": "a b", "words": [{"t": 0, "d": 300, "text": "a "}, {"t": 300, "d": 300, "text": "b"}]}
+        lines = lyrics.with_line_ends([timed, {"t": 1000, "text": ""}, {"t": 2000, "text": "x"}])
+        self.assertNotIn("end", lines[0])
+        self.assertNotIn("end", lines[1])
+
+    def test_too_few_lines_to_judge_the_pace_fill_up_to_the_next_line(self):
+        lines = lyrics.with_line_ends(self.song([1000, 30000]))
+        self.assertEqual(lines[1]["end"], lines[2]["t"])
+        self.assertNotIn("end", lines[2])
+
+    def test_stamps_a_hair_apart_do_not_shrink_the_pace(self):
+        lines = lyrics.with_line_ends(self.song([1, 1, 1] + [2000] * 6))
+        self.assertEqual(lines[4]["end"], lines[5]["t"])
+
+    def test_the_given_lines_are_not_changed(self):
+        original = self.song([1000] * 6)
+        lyrics.with_line_ends(original)
+        self.assertTrue(all("end" not in l for l in original))
+
+
 if __name__ == "__main__":
     unittest.main()

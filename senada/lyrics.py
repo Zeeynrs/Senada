@@ -33,6 +33,12 @@ from .lru import BoundedCache
 OFFSET_FILE = CONFIG_DIR / "lyrics_offsets.json"
 LYRICS_CACHE_LIMIT = 30  # songs whose lyrics (and translations) stay in memory
 LYRIC_LEAD_MS = 250  # show the next phrase just ahead of the vocal
+# karaoke for lyrics timed per line (see with_line_ends): how long a line is likely sung
+PACE_PERCENTILE = 0.25  # the song's pace: the time a letter takes in its quicker lines
+PACE_SLACK = 1.25       # room for a held note
+MIN_PACE_LINES = 4      # timed lines needed to tell the pace
+MIN_PACE_GAP_MS = 200   # closer lines (stamps a hair apart) say nothing about the pace
+MIN_LINE_MS = 1000      # even a short line ("Oh") is sung for this long
 
 LRC_LINE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 HEADERS = {"User-Agent": "Senada/0.1 (desktop music player)"}
@@ -53,6 +59,34 @@ def parse_lrc(text: str):
             lines.append({"t": int((int(m) * 60 + float(s)) * 1000), "text": words})
     lines.sort(key=lambda l: l["t"])
     return lines
+
+
+def _letters(text: str) -> int:
+    return sum(1 for ch in text if not ch.isspace())
+
+
+def with_line_ends(lines: list[dict]) -> list[dict]:
+    """The lines of synced lyrics, those timed only per line given an "end": about when the
+    singing of the line is over. Karaoke fills a line up to there instead of up to the next
+    line, which may come after a long instrumental break. The song's own pace decides it:
+    the time a letter takes in its quicker lines (PACE_PERCENTILE), lines sung back to back,
+    with some room (PACE_SLACK) for a held note. Lines timed per word, and empty ones, are
+    left as they are; the given lines are not changed."""
+    gaps = [(l, n["t"] - l["t"]) for l, n in zip(lines, lines[1:])] + [(lines[-1], None)] if lines else []
+    rates = sorted(gap / _letters(l["text"]) for l, gap in gaps
+                   if gap and gap >= MIN_PACE_GAP_MS and _letters(l["text"]) and not l.get("words"))
+    ms_per_letter = rates[int(len(rates) * PACE_PERCENTILE)] * PACE_SLACK if len(rates) >= MIN_PACE_LINES else None
+    out = []
+    for line, gap in gaps:
+        letters = _letters(line["text"])
+        if line.get("words") or not letters or (gap is not None and gap <= 0):
+            out.append(line)
+        elif ms_per_letter is None:  # too few lines to tell the pace: up to the next line
+            out.append(line if gap is None else {**line, "end": line["t"] + gap})
+        else:
+            sung = max(MIN_LINE_MS, round(letters * ms_per_letter))
+            out.append({**line, "end": line["t"] + (sung if gap is None else min(gap, sung))})
+    return out
 
 
 def _plain(text: str):
@@ -661,9 +695,9 @@ class Lyrics(QObject):
     def _set(self, key, data, status):
         if key != self._key:
             return
-        self._raw = data.get("lines", [])
-        self._times = [l["t"] for l in self._raw]
         self._synced = data.get("synced", False)
+        self._raw = with_line_ends(data.get("lines", [])) if self._synced else data.get("lines", [])
+        self._times = [l["t"] for l in self._raw]
         self._from = data.get("source", "") if self._raw else ""
         self._offline = bool(data.get("offline")) and bool(self._raw)
         self._status = status if self._raw or status != "ready" else "none"
