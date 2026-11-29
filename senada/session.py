@@ -35,13 +35,16 @@ IMMERSIVE_STYLES = ("visualizer", "vinyl", "poster", "cinema")
 ISLAND_STYLES = ("classic", "wave", "lyrics", "glass", "notch")
 ISLAND_DOCK_MIN, ISLAND_DOCK_MAX, ISLAND_DOCK_DEFAULT = 5, 15, 10
 # settings that are one of a few words; the first of each is the default.
-# lyrics_*: how lyrics look (qml/LyricLine.qml); player_bar: docked along the bottom, or floating
+# lyrics_*: how lyrics look and move (qml/LyricLine.qml, qml/LyricsView.qml); player_bar: docked
+# along the bottom, or floating
 CHOICES = {
     "player_bar": ("docked", "floating"),
     "lyrics_size": ("medium", "small", "large"),
     "lyrics_font": ("sans", "serif"),
     "lyrics_align": ("left", "center"),
     "lyrics_highlight": ("bright", "glow", "karaoke"),
+    "lyrics_word": ("wipe", "rise", "pop"),
+    "lyrics_motion": ("slide", "spring", "none"),
 }
 
 class Session(QObject):
@@ -272,6 +275,8 @@ class Session(QObject):
     windowMaximized = Property(bool, *_setting("window_maximized"), notify=changed)
     closeToTray = Property(bool, *_setting("close_to_tray"), notify=changed)
     trayHintShown = Property(bool, *_setting("tray_hint_shown"), notify=changed)
+    lyricsDepth = Property(bool, *_setting("lyrics_depth"), notify=changed)
+    lyricsInterlude = Property(bool, *_setting("lyrics_interlude"), notify=changed)
 
     def _get_island_style(self):
         style = self.settings["island_style"]
@@ -314,5 +319,7 @@ class Session(QObject):
     lyricsFont = Property(str, *_choice("lyrics_font"), notify=changed)
     lyricsAlign = Property(str, *_choice("lyrics_align"), notify=changed)
     lyricsHighlight = Property(str, *_choice("lyrics_highlight"), notify=changed)
+    lyricsWord = Property(str, *_choice("lyrics_word"), notify=changed)
+    lyricsMotion = Property(str, *_choice("lyrics_motion"), notify=changed)
     playerBarStyle = Property(str, *_choice("player_bar"), notify=changed)
     del _setting, _choice

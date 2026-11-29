@@ -111,6 +111,10 @@ QtObject {
     property string lyricsFont: "sans"          // "sans" | "serif"
     property string lyricsAlign: "left"         // "left" | "center"
     property string lyricsHighlight: "bright"   // "bright" | "glow" | "karaoke"
+    property string lyricsWord: "wipe"          // karaoke words: "wipe" | "rise" | "pop"
+    property string lyricsMotion: "slide"       // on to the next line: "slide" | "spring" | "none"
+    property bool lyricsDepth: false            // lines away from the sung one a little blurred
+    property bool lyricsInterlude: true         // dots in an instrumental break
     readonly property real lyricsScale: lyricsSize === "small" ? 0.85 : lyricsSize === "large" ? 1.2 : 1
     readonly property bool lyricsSerif: lyricsFont === "serif"
     readonly property bool lyricsCentered: lyricsAlign === "center"

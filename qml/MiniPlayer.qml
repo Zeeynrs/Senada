@@ -501,6 +501,10 @@ Window {
                         lineGap: 8
                         followHeight: true   // the lyrics open at the sung line as the pill grows
                         showSource: false
+                        // short of room: the words only wipe, the list slides, nothing blurred
+                        motion: "slide"
+                        wordEffect: "wipe"
+                        depth: false
                     }
                 }
                 Rectangle {

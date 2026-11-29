@@ -55,7 +55,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 - **Word-by-word karaoke**: where the lyrics are timed per word, the sung line fills in with the singer.
 - **Under each line**: the **romanization** (Japanese and Korean in Latin letters) or a **translation** (English from BetterLyrics, or Google Translate into the app's language if you switch it on).
 - **Share lyrics**: pick up to 8 lines and get a 1080 × 1350 picture with the cover, title and artist, to copy or save.
-- Your choice of size, font, alignment and how the sung line stands out (bright, glow or karaoke). Click a line to jump there.
+- Your choice of size, font, alignment, how the sung line stands out (bright, glow or karaoke, with words that wipe, rise or pop) and how the lines move. Click a line to jump there.
 
 **🎛️ Sound**
 - **Equalizer** (six bands and presets) and **tempo**, with or without keeping the pitch.
@@ -167,7 +167,10 @@ For Spotify imports, title, artist and length are compared, and other versions (
 #### 🎤 Lyrics
 
 - Open them with the lyrics button in the player bar, or in the full-screen player (`Ctrl+L`).
-- *Settings → Lyrics → Sung line → Karaoke* fills each word as it is sung.
+- *Settings → Lyrics → Sung line → Karaoke* fills each word as it is sung. Lyrics timed only per line are filled evenly, which is a guess: on *Automatic*, Senada picks lyrics timed per word where a source has them (NetEase has them for many songs).
+- With karaoke, *Word effect* lets the sung words only fill in (*Wipe*), lift a little as they are sung (*Rise*) or swell while they are sung (*Pop*).
+- *Line motion*: the lyrics *Slide* on to the next line, *Spring* after it (the lines further down a moment later) or jump there with *No motion*. *Depth blur* blurs the lines away from the sung one.
+- In an instrumental break, and before the first line, three dots fill up until the singing comes back (*Dots in breaks*).
 - *Settings → Lyrics → Under each line* adds the romanization or a translation.
 - The **share** button at the bottom right of the lyrics makes a picture: click lines to pick them, choose a background (cover, song colour or dark), then **Copy image** or **Save image** (saved in `Pictures/Senada`).
 
@@ -374,7 +377,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 - **Karaoke per kata**: jika liriknya punya waktu per kata, baris yang dinyanyikan terisi mengikuti penyanyinya.
 - **Di bawah tiap baris**: **romanisasi** (lirik Jepang dan Korea dalam huruf Latin) atau **terjemahan** (bahasa Inggris dari BetterLyrics, atau Google Translate ke bahasa aplikasi jika kamu nyalakan).
 - **Bagikan lirik**: pilih hingga 8 baris dan dapatkan gambar 1080 × 1350 dengan cover, judul, dan artis, untuk disalin atau disimpan.
-- Ukuran, font, perataan, dan cara baris yang dinyanyikan menonjol (terang, berpendar, atau karaoke) bisa diatur. Klik satu baris untuk lompat ke sana.
+- Ukuran, font, perataan, cara baris yang dinyanyikan menonjol (terang, berpendar, atau karaoke, dengan kata yang tersapu, naik, atau berdenyut), dan gerakan barisnya bisa diatur. Klik satu baris untuk lompat ke sana.
 
 **🎛️ Suara**
 - **Equalizer** (enam pita dan preset) dan **tempo**, dengan atau tanpa mempertahankan nada.
@@ -486,7 +489,10 @@ Untuk impor dari Spotify, judul, artis, dan durasi dibandingkan, dan versi lain 
 #### 🎤 Lirik
 
 - Buka lewat tombol lirik di player bar, atau di player layar penuh (`Ctrl+L`).
-- *Pengaturan → Lirik → Baris yang dinyanyikan → Karaoke* mengisi setiap kata saat dinyanyikan.
+- *Pengaturan → Lirik → Baris yang dinyanyikan → Karaoke* mengisi setiap kata saat dinyanyikan. Lirik yang hanya punya waktu per baris diisi rata, jadi hanya perkiraan: pada *Otomatis*, Senada memilih lirik dengan waktu per kata jika ada sumber yang punya (NetEase punya untuk banyak lagu).
+- Dengan karaoke, *Efek kata* membuat kata yang dinyanyikan hanya terisi (*Sapuan*), terangkat sedikit saat dinyanyikan (*Naik*), atau membesar selama dinyanyikan (*Denyut*).
+- *Gerakan baris*: lirik *Geser* ke baris berikutnya, menyusul dengan *Pegas* (baris di bawahnya sesaat kemudian), atau langsung pindah dengan *Tanpa*. *Blur kedalaman* mengaburkan baris yang jauh dari baris yang dinyanyikan.
+- Saat jeda musik tanpa vokal, dan sebelum baris pertama, tiga titik terisi sampai vokal kembali (*Titik saat jeda*).
 - *Pengaturan → Lirik → Di bawah tiap baris* menambahkan romanisasi atau terjemahan.
 - Tombol **bagikan** di kanan bawah lirik membuat gambar: klik baris untuk memilihnya, pilih latar (cover, warna lagu, atau gelap), lalu **Salin gambar** atau **Simpan gambar** (disimpan di `Pictures/Senada`).
 

@@ -176,6 +176,10 @@ Item {
                     lineGap: 6
                     followHeight: true
                     showSource: false
+                    // short of room: the words only wipe, the list slides, nothing blurred
+                    motion: "slide"
+                    wordEffect: "wipe"
+                    depth: false
                 }
             }
             Rectangle {

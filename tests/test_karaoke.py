@@ -1,5 +1,6 @@
-"""Karaoke follows the singer: a line timed only per line fills up to its estimated end, and
-the fill runs on smoothly between the player's position reports (qml/LyricLine.qml)."""
+"""Karaoke follows the singer: a line timed only per line fills up to its estimated end, the
+fill runs on smoothly between the player's position reports, and it moves inside the letters
+instead of a letter at a time (qml/LyricLine.qml)."""
 
 import os
 import subprocess
@@ -39,7 +40,7 @@ def verify():
         assert line.property('sungLetters') == 10, line.property('sungLetters')
 
         # playing: between two reports the clock runs on by itself …
-        window.setProperty('line', {'t': 0, 'text': 'abcdefghij', 'words': [], 'end': 8000})
+        window.setProperty('line', {'t': 0, 'text': 'abcdefghij', 'words': [{'t': 0, 'd': 8000, 'text': 'abcdefghij'}]})
         window.setProperty('pos', 2000)
         window.setProperty('playing', True)
         QTest.qWait(200)
@@ -60,6 +61,52 @@ def verify():
         QTest.qWait(150)
         window.setProperty('playing', False)
         assert clock() == 200, clock()
+
+        # the fill moves inside the letters, not a letter at a time
+        window.setProperty('line', {'t': 0, 'text': 'abcdefghij', 'words': [{'t': 0, 'd': 1000, 'text': 'abcdefghij'}]})
+        xs = []
+        for p in range(500, 601, 10):
+            window.setProperty('pos', p)
+            xs.append(line.property('fillX'))
+        assert all(b > a for a, b in zip(xs, xs[1:])), xs
+        # the sung part is drawn over the line up to there, on the dimmed rest of it
+        assert abs(line.findChild(QObject, 'inkRow').property('width') - xs[-1]) < 0.5
+        assert line.property('color').name() == line.property('unsungColor').name(), (line.property('color').name(), line.property('unsungColor').name())
+
+        # word by word: smooth inside a word too
+        wipe = window.findChild(QObject, 'wipeLine')
+        xs = []
+        for p in range(1000, 1401, 40):   # "three "
+            window.setProperty('pos', p)
+            xs.append(wipe.property('fillX'))
+        assert all(b > a for a, b in zip(xs, xs[1:])), xs
+
+        # a wrapped line: the rows already sung are filled whole, the one being sung up to the singer;
+        # the hidden copy that tells where the letters are wraps the line the same way
+        window.setProperty('wipeWidth', 140)
+        QTest.qWait(50)
+        layout = wipe.findChild(QObject, 'karaokeLayout')
+        assert wipe.property('lineCount') > 1, wipe.property('lineCount')
+        assert layout.property('lineCount') == wipe.property('lineCount'), (layout.property('lineCount'), wipe.property('lineCount'))
+        window.setProperty('pos', 0)
+        assert wipe.property('fillY') == 0, wipe.property('fillY')
+        window.setProperty('pos', 3700)   # "eight", on a later row
+        fill_y = wipe.property('fillY')
+        assert fill_y > 0, fill_y
+        assert abs(wipe.findChild(QObject, 'inkAbove').property('height') - fill_y) < 0.5
+        assert abs(wipe.findChild(QObject, 'inkRow').property('y') - fill_y) < 0.5
+        # all sung: the whole line is filled
+        window.setProperty('pos', 5000)
+        assert wipe.findChild(QObject, 'inkAbove').property('height') >= wipe.property('height') - 0.5
+        assert not wipe.findChild(QObject, 'inkRow').property('visible')
+
+        # centred: the fill starts where the text does, not at the left edge
+        window.setProperty('wipeWidth', 600)
+        window.setProperty('align', 'center')
+        QTest.qWait(50)
+        window.setProperty('pos', 0)
+        start = (wipe.property('width') - wipe.property('contentWidth')) / 2
+        assert start > 10 and abs(wipe.property('fillX') - start) < 1, (wipe.property('fillX'), start)
         print('KARAOKE_OK')
         app.quit()
     except Exception:

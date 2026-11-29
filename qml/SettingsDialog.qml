@@ -47,7 +47,8 @@ Popup {
           desc: "Where synced lyrics come from.",
           words: ["Lyrics source", "Automatic", "BetterLyrics", "LRCLIB", "KuGou", "YouTube Music", "NetEase", "Synced lyrics",
                   "Under each line", "Romanization", "Translation", "Translate with Google Translate", "Romaji",
-                  "Appearance", "Size", "Font", "Alignment", "Sung line", "Karaoke", "Glow", "Serif"] },
+                  "Appearance", "Size", "Font", "Alignment", "Sung line", "Karaoke", "Glow", "Serif",
+                  "Word effect", "Wipe", "Rise", "Pop", "Line motion", "Slide", "Spring", "Depth blur", "Dots in breaks"] },
         { group: "Playback", key: "shortcuts", icon: "keyboard", title: "Shortcuts",
           desc: "Keyboard shortcuts that work anywhere in the app.",
           words: ["Keyboard shortcuts", "Play / pause", "Search", "Volume up / down", "Next / previous song", "Mini player"] },
@@ -1388,7 +1389,7 @@ Popup {
             SettingRow {
                 label: I18n.t("Lyrics source")
                 hint: lyrics.source === "auto"
-                      ? I18n.t("Tries BetterLyrics, LRCLIB, KuGou, YouTube Music and NetEase in turn and shows the first synced lyrics found, word by word where the source has it.")
+                      ? I18n.t("Tries BetterLyrics, LRCLIB, KuGou, YouTube Music and NetEase in turn and shows the first lyrics timed word by word, otherwise the first synced lyrics found.")
                       : I18n.t("Only this source is used. If a song has no lyrics there, pick another one here or under the lyrics.")
                 NCombo {
                     Layout.preferredWidth: 220
@@ -1473,11 +1474,44 @@ Popup {
                     onPicked: (key) => session.lyricsHighlight = key
                 }
                 ChoiceRow {
+                    visible: session.lyricsHighlight === "karaoke"
+                    label: I18n.t("Word effect")
+                    value: session.lyricsWord
+                    options: [{ key: "wipe", label: I18n.t("Wipe") }, { key: "rise", label: I18n.t("Rise") },
+                              { key: "pop", label: I18n.t("Pop") }]
+                    onPicked: (key) => session.lyricsWord = key
+                }
+                ChoiceRow {
+                    label: I18n.t("Line motion")
+                    value: session.lyricsMotion
+                    options: [{ key: "slide", label: I18n.t("Slide") }, { key: "spring", label: I18n.t("Spring") },
+                              { key: "none", label: I18n.t("No motion") }]
+                    onPicked: (key) => session.lyricsMotion = key
+                }
+                ChoiceRow {
                     label: I18n.t("Under each line")
                     value: lyrics.extra
                     options: [{ key: "off", label: I18n.t("Nothing") }, { key: "roman", label: I18n.t("Romanization") },
                               { key: "trans", label: I18n.t("Translation") }]
                     onPicked: (key) => lyrics.extra = key
+                }
+            }
+            SettingRow {
+                Layout.topMargin: dlg.followGap
+                label: I18n.t("Depth blur")
+                hint: I18n.t("Lines away from the sung one are a little blurred, the further away the more (side panel and full view).")
+                NSwitch {
+                    checked: session.lyricsDepth
+                    onToggled: session.lyricsDepth = checked
+                }
+            }
+            SettingRow {
+                Layout.topMargin: dlg.followGap
+                label: I18n.t("Dots in breaks")
+                hint: I18n.t("Three dots under the sung line while the music plays on without singing for 3.5 seconds or more, and before the first line.")
+                NSwitch {
+                    checked: session.lyricsInterlude
+                    onToggled: session.lyricsInterlude = checked
                 }
             }
             SettingRow {

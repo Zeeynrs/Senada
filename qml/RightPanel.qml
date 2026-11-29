@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 
 // Right panel next to the page: synced lyrics or the play queue.
@@ -78,6 +79,15 @@ Rectangle {
                     : lyrics.source === "auto" ? I18n.t("No lyrics for this song yet.")
                     : I18n.t("No lyrics for this song from this source. Try another source below.")
             }
+            // how the list moves on to the next line, and the blur of the lines away from it
+            // (Settings → Lyrics)
+            LyricMotion {
+                id: panelMotion
+                list: lines
+                // the user scrolling, and the list left where they scrolled it, is no jump to spring after
+                paused: userScroll.running || panelWheel.glide.running || panelWheel.coast.running
+            }
+            readonly property bool canBlur: GraphicsInfo.api !== GraphicsInfo.Software
             ListView {
                 id: lines
                 anchors.left: parent.left
@@ -95,22 +105,70 @@ Rectangle {
                 highlightRangeMode: lyrics.synced && !userScroll.running ? ListView.ApplyRange : ListView.NoHighlightRange
                 preferredHighlightBegin: height * 0.3
                 preferredHighlightEnd: height * 0.3 + 60
-                highlightMoveDuration: 220
+                highlightMoveDuration: panelMotion.moveDuration
                 ScrollBar.vertical: NScrollBar {}
-                SmoothScroll { flickable: lines }
+                SmoothScroll { id: panelWheel; flickable: lines }
                 onMovementStarted: userScroll.restart()
                 Timer { id: userScroll; interval: 3500 }
                 // a new song starts at the top; new lines for the same song (a translation that
                 // came in) keep the sung line in view
                 onModelChanged: lyrics.synced && lyrics.current >= 0 ? positionViewAtIndex(lyrics.current, ListView.Center)
                                                                      : positionViewAtBeginning()
+                // before the first line: the dots of the intro
+                header: Item {
+                    width: lines.width
+                    height: 28
+                    InterludeDots {
+                        x: 18
+                        width: parent.width - 36
+                        anchors.verticalCenter: parent.verticalCenter
+                        start: lyrics.synced && lyrics.current < 0 && lyrics.lines.length > 0 ? 0 : -1
+                        end: lyrics.lines.length > 0 ? lyrics.lines[0].t : -1
+                        position: start >= 0 ? lyrics.position : 0
+                        color: Theme.accentInk
+                        dotSize: 8
+                        alignment: Theme.lyricsCentered ? Qt.AlignHCenter : Qt.AlignLeft
+                    }
+                }
 
                 delegate: Column {
                     id: lyricItem
                     required property var modelData
                     required property int index
+                    readonly property bool isCurrent: lyrics.synced && index === lyrics.current
+                    // an instrumental break after the sung line: it rests, and the dots show under it
+                    readonly property bool inBreak: breakDots.resting
                     width: lines.width
                     spacing: 0
+
+                    // spring: start where it was when the list jumped on, then spring after it
+                    property real lag: 0
+                    transform: Translate { y: lyricItem.lag }
+                    Connections {
+                        target: panelMotion
+                        function onJumped(delta) {
+                            lyricItem.lag += delta
+                            springBack.restart()
+                        }
+                    }
+                    SequentialAnimation {
+                        id: springBack
+                        PauseAnimation { duration: Math.min(320, Math.max(0, lyricItem.index - lyrics.current) * 45) }
+                        NumberAnimation {
+                            target: lyricItem; property: "lag"; to: 0
+                            duration: 720; easing.type: Easing.OutBack; easing.overshoot: 1.4
+                        }
+                    }
+                    // depth: the further from the sung line, the more blurred
+                    readonly property real depthBlur: Theme.lyricsDepth && lyrics.synced && lyrics.current >= 0
+                                                      ? Math.min(0.36, Math.abs(lyricItem.index - lyrics.current) * 0.12) : 0
+                    layer.enabled: depthBlur > 0 && lines.parent.canBlur
+                    layer.effect: MultiEffect {
+                        blurEnabled: true
+                        blur: lyricItem.depthBlur
+                        blurMax: 32
+                    }
+
                     LyricLine {
                         id: lyricRow
                         readonly property var modelData: lyricItem.modelData
@@ -123,8 +181,8 @@ Rectangle {
                         line: modelData
                         nextT: index + 1 < lyrics.lines.length ? lyrics.lines[index + 1].t : -1
                         synced: lyrics.synced
-                        current: lyrics.synced && index === lyrics.current
-                        past: lyrics.synced && index < lyrics.current
+                        current: lyricItem.isCurrent && !lyricItem.inBreak
+                        past: lyrics.synced && index < lyrics.current || lyricItem.inBreak
                         baseSize: lyrics.synced ? 20 : 16
                         font.weight: lyrics.synced ? Font.Bold : Font.Normal
                         activeColor: Theme.accentInk
@@ -133,7 +191,8 @@ Rectangle {
                         glowOpacity: Theme.dark ? 0.85 : 0.35
                         restColor: !lyrics.synced ? Theme.text : lineHover.hovered ? Theme.dim : Theme.alpha(Theme.text, 0.42)
                         pastColor: lineHover.hovered ? Theme.dim : Theme.alpha(Theme.text, 0.32)
-                        Behavior on color { ColorAnimation { duration: 200 } }
+                        // words that move are drawn on their own: the line under them changes at once
+                        Behavior on color { enabled: !lyricRow.movesWords; ColorAnimation { duration: 200 } }
                         HoverHandler { id: lineHover; cursorShape: lyrics.synced ? Qt.PointingHandCursor : Qt.ArrowCursor }
                         TapHandler { onTapped: if (lyrics.synced) player.seek(lyricRow.modelData.t) }
                     }
@@ -149,6 +208,23 @@ Rectangle {
                         horizontalAlignment: lyricRow.horizontalAlignment
                         font.pixelSize: Math.round(lyricRow.font.pixelSize * 0.66)
                         color: lyricRow.current ? Theme.dim : Theme.alpha(Theme.text, 0.32)
+                    }
+                    Item {
+                        width: lines.width
+                        height: lyricItem.inBreak ? breakDots.implicitHeight + 8 : 0
+                        Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+                        InterludeDots {
+                            id: breakDots
+                            x: 18
+                            width: parent.width - 36
+                            anchors.verticalCenter: parent.verticalCenter
+                            start: lyricItem.isCurrent && lyricItem.modelData.end > 0 ? lyricItem.modelData.end : -1
+                            end: lyricRow.nextT
+                            position: start >= 0 ? lyrics.position : 0
+                            color: Theme.accentInk
+                            dotSize: 8
+                            alignment: Theme.lyricsCentered ? Qt.AlignHCenter : Qt.AlignLeft
+                        }
                     }
                 }
             }

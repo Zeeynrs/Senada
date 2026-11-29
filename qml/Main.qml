@@ -23,6 +23,10 @@ ApplicationWindow {
     Binding { target: Theme; property: "lyricsFont"; value: session.lyricsFont }
     Binding { target: Theme; property: "lyricsAlign"; value: session.lyricsAlign }
     Binding { target: Theme; property: "lyricsHighlight"; value: session.lyricsHighlight }
+    Binding { target: Theme; property: "lyricsWord"; value: session.lyricsWord }
+    Binding { target: Theme; property: "lyricsMotion"; value: session.lyricsMotion }
+    Binding { target: Theme; property: "lyricsDepth"; value: session.lyricsDepth }
+    Binding { target: Theme; property: "lyricsInterlude"; value: session.lyricsInterlude }
     Binding { target: I18n; property: "table"; value: session.translations }
     Binding { target: I18n; property: "lang"; value: session.language }
 

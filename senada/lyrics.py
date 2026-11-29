@@ -5,9 +5,10 @@
   lrclib        LRCLIB (https://lrclib.net), a free public lyrics database
   kugou         KuGou Music, strong on Chinese, Japanese and Korean songs, word by word
   ytmusic       YouTube Music's own lyrics for the playing video (timed where it has them)
-  netease       NetEase Cloud Music, large catalogue of synced LRC files
-  auto          the sources above in that order: the first synced lyrics win, otherwise
-                the first plain ones
+  netease       NetEase Cloud Music, large catalogue of synced lyrics, word by word for
+                many songs (its YRC format), otherwise per line (LRC)
+  auto          the sources above in that order: the first lyrics timed per word win, then
+                the first synced ones, otherwise the first plain ones
 
 Each line is {"t": start in ms, "text"}; word-timed sources add "words": [{"t", "d", "text"}]
 (start and length in ms, the text with the space after it, so the words join up to the line),
@@ -46,6 +47,8 @@ HEADERS = {"User-Agent": "Senada/0.1 (desktop music player)"}
 SOURCES = ("auto", "betterlyrics", "lrclib", "kugou", "ytmusic", "netease")
 # word-timed lyrics first, so karaoke can follow the singer where they exist
 AUTO_ORDER = ("betterlyrics", "lrclib", "kugou", "ytmusic", "netease")
+# after lyrics timed only per line, auto still asks these: they may have the words timed
+WORD_SOURCES = ("kugou", "netease")
 SOURCE_NAMES = {"file": "LRC", "betterlyrics": "BetterLyrics", "lrclib": "LRCLIB", "kugou": "KuGou", "ytmusic": "YouTube Music",
                 "netease": "NetEase"}
 
@@ -66,12 +69,13 @@ def _letters(text: str) -> int:
 
 
 def with_line_ends(lines: list[dict]) -> list[dict]:
-    """The lines of synced lyrics, those timed only per line given an "end": about when the
-    singing of the line is over. Karaoke fills a line up to there instead of up to the next
-    line, which may come after a long instrumental break. The song's own pace decides it:
-    the time a letter takes in its quicker lines (PACE_PERCENTILE), lines sung back to back,
-    with some room (PACE_SLACK) for a held note. Lines timed per word, and empty ones, are
-    left as they are; the given lines are not changed."""
+    """The lines of synced lyrics given an "end": about when the singing of the line is over.
+    Karaoke fills a line up to there instead of up to the next line, which may come after a
+    long instrumental break, and the interlude dots show in the time between. A line timed
+    per word ends with its last word. For one timed only per line the song's own pace decides
+    it: the time a letter takes in its quicker lines (PACE_PERCENTILE), lines sung back to
+    back, with some room (PACE_SLACK) for a held note. No end passes the next line; empty
+    lines are left as they are, and the given lines are not changed."""
     gaps = [(l, n["t"] - l["t"]) for l, n in zip(lines, lines[1:])] + [(lines[-1], None)] if lines else []
     rates = sorted(gap / _letters(l["text"]) for l, gap in gaps
                    if gap and gap >= MIN_PACE_GAP_MS and _letters(l["text"]) and not l.get("words"))
@@ -79,7 +83,12 @@ def with_line_ends(lines: list[dict]) -> list[dict]:
     out = []
     for line, gap in gaps:
         letters = _letters(line["text"])
-        if line.get("words") or not letters or (gap is not None and gap <= 0):
+        if line.get("words"):
+            end = max(w["t"] + w["d"] for w in line["words"])
+            if gap is not None and gap > 0:
+                end = min(end, line["t"] + gap)
+            out.append({**line, "end": end} if end > line["t"] else line)
+        elif not letters or (gap is not None and gap <= 0):
             out.append(line)
         elif ms_per_letter is None:  # too few lines to tell the pace: up to the next line
             out.append(line if gap is None else {**line, "end": line["t"] + gap})
@@ -354,6 +363,36 @@ NETEASE_HEADERS = {"User-Agent": "Mozilla/5.0", "Referer": "https://music.163.co
 # "作词 : …", "作曲 : …", "编曲 : …" credit lines at the top of NetEase LRC files
 CREDIT_RE = re.compile(r"^[　-鿿\s]{1,12}[:：]")
 PURE_MUSIC = "纯音乐"
+# YRC, NetEase's lyrics timed per word: "[line start,length](word start,length,0)word ..."
+# (credits come as JSON lines, which do not match)
+YRC_LINE = re.compile(r"^\[(\d+),(\d+)\](.*)$")
+YRC_WORD = re.compile(r"\((\d+),(\d+),\d+\)")
+
+
+def parse_yrc(text: str) -> list[dict]:
+    """Lines timed per word, {"t", "text", "words": [{"t", "d", "text"}]}, from NetEase's YRC.
+    A word keeps the space after it, so the words join up to the line."""
+    lines = []
+    for raw in text.splitlines():
+        m = YRC_LINE.match(raw.strip())
+        if not m:
+            continue
+        body = m[3]
+        marks = list(YRC_WORD.finditer(body))
+        words = []
+        for i, mark in enumerate(marks):
+            stop = marks[i + 1].start() if i + 1 < len(marks) else len(body)
+            if body[mark.end():stop]:
+                words.append({"t": int(mark[1]), "d": int(mark[2]), "text": body[mark.end():stop]})
+        if not words:
+            continue
+        words[0] = {**words[0], "text": words[0]["text"].lstrip()}
+        words[-1] = {**words[-1], "text": words[-1]["text"].rstrip()}
+        line = "".join(w["text"] for w in words)
+        if line and not CREDIT_RE.match(line):
+            lines.append({"t": int(m[1]), "text": line, "words": [w for w in words if w["text"]]})
+    lines.sort(key=lambda l: l["t"])
+    return lines
 
 
 def fetch_netease(track: dict):
@@ -367,11 +406,15 @@ def fetch_netease(track: dict):
                   for s in songs if s.get("id")]
     ranked = [c for c in matching.rank(track, candidates) if c["match"]["score"] >= matching.MINIMUM]
     for cand in ranked[:3]:
-        data = _get_json(f"https://music.163.com/api/song/lyric?id={cand['id']}&lv=1&kv=1&tv=-1",
+        # lv: LRC, yv: YRC (timed per word, where NetEase has it)
+        data = _get_json(f"https://music.163.com/api/song/lyric/v1?id={cand['id']}&lv=-1&tv=-1&yv=-1",
                          NETEASE_HEADERS) or {}
         text = (data.get("lrc") or {}).get("lyric") or ""
         if PURE_MUSIC in text[:200]:
             return _instrumental()
+        timed = parse_yrc((data.get("yrc") or {}).get("lyric") or "")
+        if timed:
+            return {"synced": True, "lines": timed}
         lines = [l for l in parse_lrc(text) if not CREDIT_RE.match(l["text"])]
         if lines:
             return {"synced": True, "lines": lines}
@@ -471,24 +514,32 @@ FETCHERS = {"betterlyrics": fetch_betterlyrics, "lrclib": fetch_lrclib, "kugou":
             "ytmusic": fetch_ytmusic, "netease": fetch_netease}
 
 
+def _timed_per_word(data: dict | None) -> bool:
+    return bool(data and data.get("synced") and any(l.get("words") for l in data.get("lines", [])))
+
+
 def fetch_lyrics(track: dict, source: str = "auto"):
     """{"synced", "lines", "source"}; lines is empty when the source has nothing."""
     if source != "auto":
         found = FETCHERS[source](track)
         return {**(found or {"synced": False, "lines": []}), "source": source}
-    plain, failure = None, None
+    synced, plain, failure = None, None, None
     for name in AUTO_ORDER:
+        if synced and name not in WORD_SOURCES:
+            continue
         try:
             found = FETCHERS[name](track)
         except (OSError, ValueError) as e:  # one source down: try the next one
             failure = e
             continue
         if found and found["synced"]:
-            return {**found, "source": name}
-        if found and found["lines"] and not plain:
+            if _timed_per_word(found):
+                return {**found, "source": name}
+            synced = synced or {**found, "source": name}
+        elif found and found["lines"] and not plain:
             plain = {**found, "source": name}
-    if plain:
-        return plain
+    if synced or plain:
+        return synced or plain
     if failure:
         raise failure
     return {"synced": False, "lines": [], "source": ""}
@@ -723,16 +774,20 @@ class Lyrics(QObject):
             self._set(key, self._cache[key], "ready")
             return
         saved = self.downloads.lyrics_for(uri) if self.downloads is not None else None
+        downloaded = bool(saved)  # found online when the song was downloaded (not the user's own .lrc)
         files = getattr(self, "localfiles", None)
         if not saved and files is not None and uri.startswith("local:file:"):
             saved = files.lyrics_for(uri)  # an .lrc file next to the song
         if saved:
             saved["offline"] = True
         if saved and self._source in ("auto", saved.get("source")):
-            self._cache[key] = saved
             self._set(key, saved, "ready")
-            return
-        self._set(key, {}, "loading")
+            if self._source != "auto" or not downloaded or not saved.get("synced") or _timed_per_word(saved):
+                self._cache[key] = saved
+                return
+            # timed only per line: shown now, and replaced if a source has the words timed
+        else:
+            self._set(key, {}, "loading")
         track = dict(st)
         if uri.startswith("yt:track:"):
             track["videoId"] = uri.split(":", 2)[2]
@@ -741,6 +796,8 @@ class Lyrics(QObject):
         source = self._source
 
         def done(data):
+            if saved and not _timed_per_word(data):  # nothing better than what was saved
+                data = saved
             self._cache[key] = data
             self._set(key, data, "ready")
         def failed(e):  # offline: the lyrics saved with the download, from another source, still help

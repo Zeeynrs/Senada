@@ -78,4 +78,6 @@ VinylSpinner 1.0 VinylSpinner.qml
 MusicNoteBurst 1.0 MusicNoteBurst.qml
 IslandNotch 1.0 IslandNotch.qml
 LyricTicker 1.0 LyricTicker.qml
+LyricMotion 1.0 LyricMotion.qml
+InterludeDots 1.0 InterludeDots.qml
 SoundBars 1.0 SoundBars.qml

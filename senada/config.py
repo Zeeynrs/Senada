@@ -98,6 +98,10 @@ DEFAULTS = {
     "lyrics_font": "sans",
     "lyrics_align": "left",
     "lyrics_highlight": "bright",
+    "lyrics_word": "wipe",  # karaoke: the sung words "wipe", "rise" or "pop"
+    "lyrics_motion": "slide",  # the list moving on to the next line: "slide", "spring" or "none"
+    "lyrics_depth": False,  # lines away from the sung one a little blurred
+    "lyrics_interlude": True,  # dots in an instrumental break
     "lyrics_extra": "off",  # under each line: "off", "roman" (romanization) or "trans" (translation)
     "lyrics_translate_online": False,  # translate with Google Translate (sends it the lyrics' text)
     "effects": {},  # equalizer and tempo (see effects.py)
