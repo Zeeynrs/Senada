@@ -2,15 +2,16 @@
 
 kinds without id: liked (Liked Songs), offline (downloaded songs, see downloads.py)
 ids:  local-xxxx -> own playlist (LocalStore)
-      sp-xxxx    -> public Spotify playlist/album (embed page)
+      sp-, am-, dz-, td-, sc-xxxx -> a public playlist/album of Spotify, Apple Music, Deezer,
+                 TIDAL or SoundCloud (imports.py)
       anything else -> YouTube Music (album MPREb_…, artist UC…, playlist PL…/RDCLAK…/OLAK…)
-uris: senada:<kind>:<id> for collections, yt:track:<videoId> / spotify:track:<id> for tracks.
+uris: senada:<kind>:<id> for collections, yt:track:<videoId> / <service>:track:<id> for tracks.
 """
 
 import threading
 import time
 
-from . import spotify_import, ytmusic
+from . import imports, ytmusic
 from .i18n import tr, trn
 from .store import LocalStore
 
@@ -82,8 +83,10 @@ class Catalog:
             return self.downloads.page()
         if kind == "playlist" and cid.startswith("local-"):
             return self.local_page(cid)
-        if cid.startswith("sp-"):
-            return self._cached((kind, cid), lambda: spotify_import.fetch(kind, cid[3:]))
+        imported = imports.from_collection_id(cid)
+        if imported:
+            service, sid = imported
+            return self._cached((kind, cid), lambda: imports.fetch(service, kind, sid))
         if kind == "playlist":
             return self._cached((kind, cid), lambda: ytmusic.playlist(cid))
         if kind == "album":

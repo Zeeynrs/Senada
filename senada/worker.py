@@ -5,10 +5,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QObject, Signal, Slot
 
-from .spotify_import import SpotifyImportError
+from .import_common import ImportFailed
 from .ytmusic import YTMusicError
 
-EXPECTED_ERRORS = (YTMusicError, SpotifyImportError, LookupError)
+EXPECTED_ERRORS = (YTMusicError, ImportFailed, LookupError)
 
 
 class Async(QObject):

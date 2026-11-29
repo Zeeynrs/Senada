@@ -61,7 +61,8 @@ Item {
         else if (sortKey === key) sortAsc = false
         else { sortKey = key; sortAsc = true }
     }
-    readonly property bool isSpotify: itemId.indexOf("sp-") === 0
+    // a page of another service (Spotify, Apple Music, Deezer, TIDAL, SoundCloud: senada/imports.py)
+    readonly property bool isImported: /^(sp|am|dz|td|sc)-/.test(itemId)
     readonly property bool isOffline: kind === "offline"
     // how many of these songs are downloaded, for the "download all" button
     readonly property int downloadedCount: (downloads.revision, downloads.downloadedCount(tracks.map(t => t.uri)))
@@ -157,12 +158,12 @@ Item {
             info: page.info
             loading: page.loading
             fallbackIcon: page.kind === "liked" ? "heart" : page.isOffline ? "downloaded" : "note"
-            canSave: page.kind !== "liked" && !page.isOffline && !page.isLocal && !page.isSpotify && !page.info.error
+            canSave: page.kind !== "liked" && !page.isOffline && !page.isLocal && !page.isImported && !page.info.error
             canDownload: !page.isOffline && page.kind !== "local" && !page.info.error && page.tracks.length > 0
             downloadedCount: page.downloadedCount
             trackCount: page.tracks.length
             saved: (library.savedRevision, library.isSaved(page.kind, page.itemId))
-            canImport: page.isSpotify && (page.info.tracks || []).length > 0
+            canImport: page.isImported && (page.info.tracks || []).length > 0
             isLocal: page.isLocal
             canSync: page.kind === "playlist" && page.isLocal && !!page.info.source
             canExport: !page.info.error && page.tracks.length > 0

@@ -18,7 +18,7 @@ AbstractButton {
     implicitHeight: size + 10
     hoverEnabled: true
     focusPolicy: Qt.NoFocus
-    enabled: uri.indexOf("yt:track:") === 0 || uri.indexOf("spotify:track:") === 0
+    enabled: /^(yt|spotify|apple|deezer|tidal|soundcloud):track:/.test(uri)
     opacity: enabled ? 1 : 0.35
 
     background: Rectangle {

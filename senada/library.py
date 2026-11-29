@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 
-from . import discover, localfiles, matching, spotify_import, ytmusic
+from . import discover, imports, links, localfiles, matching, ytmusic
 from .catalog import Catalog
 from .i18n import tr, trn
 from .store import LocalStore
@@ -501,7 +501,7 @@ class Library(QObject):
         q = (query or "").strip()
         self._suggest_seq += 1
         seq = self._suggest_seq
-        if len(q) < 2 or q.startswith(("http://", "https://", "spotify:")):
+        if len(q) < 2 or q.startswith(("http://", "https://", *imports.SCHEMES)):
             if self._suggestions:
                 self._suggestions = []
                 self.suggestionsChanged.emit()
@@ -561,10 +561,10 @@ class Library(QObject):
         empty = {"tracks": [], "artists": [], "albums": [], "playlists": []}
 
         def fetch():
-            sp = spotify_import.parse_link(query)
-            if sp:
-                kind, sid = sp
-                page = spotify_import.fetch(kind, sid)
+            # a link to a playlist, album or song of Spotify, Apple Music, Deezer, TIDAL or SoundCloud
+            # (other links, e.g. to a profile, are searched as text)
+            if imports.is_link(query) and (imports.parse(query) or imports.is_short(query)):
+                kind, page = imports.read(query)
                 if kind == "track":
                     t = page["tracks"][0] if page["tracks"] else None
                     return ytmusic.search(f"{t['artists']} {t['name']}") if t else empty
@@ -602,6 +602,11 @@ class Library(QObject):
 
         self.worker.run(fetch, on_done, lambda e: self.searchFinished.emit(query, {"error": str(e)}))
 
+    @Slot("QVariantMap", result=str)
+    def songLink(self, track):
+        """The song's address on YouTube Music or the service it was imported from ("" if none)."""
+        return links.track_link(dict(track or {}))
+
     # ---- liked / saved --------------------------------------------------------
 
     @Slot(str, result=bool)
@@ -618,7 +623,7 @@ class Library(QObject):
         kind, cid = info.get("kind", ""), info.get("id", "")
         if not kind or not cid or cid.startswith("local-"):
             return
-        if cid.startswith("sp-"):
+        if imports.from_collection_id(cid):   # another service's page: copied into an own playlist
             self.importCollection(info)
             return
         now = not self.store.is_saved(kind, cid)
@@ -681,11 +686,12 @@ class Library(QObject):
         if not pl or not source:
             self.toast.emit(tr("Only imported playlists can be synced"))
             return
-        sp = spotify_import.parse_link(source)
-        yt = None if sp else _yt_link(source, list_first=True)
-        if sp and sp[0] != "track":
-            self.toast.emit(tr("Syncing playlist from Spotify…"))
-            fetch = lambda: spotify_import.fetch(*sp)
+        found = imports.parse(source)
+        yt = None if found else _yt_link(source, list_first=True)
+        if found and found[1] != "track":
+            service, kind, sid = found
+            self.toast.emit(tr("Syncing playlist from {service}…", service=service.NAME))
+            fetch = lambda: imports.fetch(service, kind, sid)  # noqa: E731
         elif yt and yt[0] in ("playlist", "album"):
             self.toast.emit(tr("Syncing playlist from YouTube Music…"))
             fetch = lambda: youtube_collection(*yt)
@@ -718,7 +724,7 @@ class Library(QObject):
 
     @Slot("QVariantMap")
     def importCollection(self, info):
-        """Copy a (Spotify) playlist/album page into a new own playlist."""
+        """Copy another service's playlist/album page into a new own playlist."""
         info = dict(info)
         tracks = [dict(t) for t in info.get("tracks") or []]
         if not tracks:
@@ -751,7 +757,7 @@ class Library(QObject):
 
     @Slot("QVariantList")
     def matchTracks(self, tracks):
-        """Match metadata-only tracks (Spotify imports) in the background and fill in their covers."""
+        """Match metadata-only tracks (imported from other services) in the background and fill in their covers."""
         if self.resolver is None:
             return
         todo = [dict(t) for t in tracks or [] if not (t.get("uri") or "").startswith("yt:track:")]
@@ -824,18 +830,24 @@ class Library(QObject):
 
     @Slot(str)
     def importLink(self, link):
-        """Copy a public playlist or album from Spotify or YouTube Music into a new own playlist."""
+        """Copy a public playlist or album from another service (imports.py) or YouTube Music into a
+        new own playlist."""
         link = (link or "").strip()
-        sp = spotify_import.parse_link(link)
-        yt = None if sp else _yt_link(link, list_first=True)
-        if sp and sp[0] != "track":
-            self.toast.emit(tr("Reading the Spotify playlist…"))
-            fetch = lambda: spotify_import.fetch(*sp)  # noqa: E731
+        service = imports.service_for(link)
+        yt = None if service else _yt_link(link, list_first=True)
+        if service:
+            self.toast.emit(tr("Reading the {service} playlist…", service=service.NAME))
+
+            def fetch():
+                kind, page = imports.read(link)
+                if kind == "track":
+                    raise imports.ImportFailed(tr("This is a link to one song: paste a link to a playlist or album."))
+                return page
         elif yt and yt[0] in ("playlist", "album"):
             self.toast.emit(tr("Reading the YouTube Music playlist…"))
             fetch = lambda: youtube_collection(*yt)  # noqa: E731
         else:
-            self.toast.emit(tr("Paste a link to a playlist or album from Spotify or YouTube Music"))
+            self.toast.emit(tr("Paste a link to a playlist or album from Spotify, Apple Music, Deezer, TIDAL, SoundCloud or YouTube Music"))
             return
         self.worker.run(fetch, self.importCollection, lambda e: self.toast.emit(str(e)))
 

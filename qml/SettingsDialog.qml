@@ -82,6 +82,7 @@ Popup {
         { group: "Your music", key: "library", icon: "library", title: "Library",
           desc: "Playlists from other services and music folders on this computer.",
           words: ["Import a playlist", "Import from Spotify", "Spotify", "YouTube Music", "YouTube", "Import", "Playlist",
+                  "Apple Music", "Deezer", "TIDAL", "SoundCloud",
                   "Music folders", "Local files", "Add folder", "Scan again"] },
         { group: "Your music", key: "backup", icon: "backup", title: "Backup",
           desc: "Keep a copy of your library, or move it to another computer.",
@@ -1783,7 +1784,7 @@ Popup {
             spacing: 0
             SettingBlock {
                 label: I18n.t("Import a playlist")
-                hint: I18n.t("Paste a link to a public (or unlisted) playlist or album from Spotify or YouTube Music. No login; the whole playlist is imported.")
+                hint: I18n.t("Paste a link to a public (or unlisted) playlist or album from Spotify, Apple Music, Deezer, TIDAL, SoundCloud or YouTube Music. No login needed; each song is matched on YouTube Music.")
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10

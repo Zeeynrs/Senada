@@ -19,6 +19,7 @@ import urllib.request
 from . import net
 from .i18n import tr, trn
 from .config import CACHE_DIR, read_json, write_private
+from .import_common import ImportFailed
 
 logger = logging.getLogger("senada.spotify")
 
@@ -31,10 +32,16 @@ DEFAULT_PLAYLIST_HASH = "21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910
 HASH_CACHE = CACHE_DIR / "spotify-query.json"
 
 LINK_RE = re.compile(r"(?:open\.spotify\.com/(?:intl-[a-z]+/)?(?:embed/)?|spotify:)(playlist|album|track)[/:]([A-Za-z0-9]{22})")
+# as an importer (imports.py)
+NAME = "Spotify"
+PREFIX = "sp"         # collection ids: sp-<id>
+SCHEME = "spotify"    # song uris: spotify:track:<id>
+HOST_RE = re.compile(r"(?:^|[/.])(?:open\.spotify\.com|spotify\.link)(?:[/:?#]|$)|^spotify:", re.I)
+SHORT_RE = re.compile(r"spotify\.link/\S+", re.I)
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 
-class SpotifyImportError(Exception):
+class SpotifyImportError(ImportFailed):
     pass
 
 
@@ -42,6 +49,10 @@ def parse_link(text: str) -> tuple[str, str] | None:
     """('playlist' | 'album' | 'track', id) from a Spotify link or URI."""
     m = LINK_RE.search(text or "")
     return (m.group(1), m.group(2)) if m else None
+
+
+def track_url(tid: str) -> str:
+    return f"https://open.spotify.com/track/{tid}"
 
 
 def _artists(value) -> str:

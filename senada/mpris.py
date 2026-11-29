@@ -8,6 +8,7 @@ import dbus
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 
+from . import imports
 from .links import track_link
 
 ROOT_IFACE = "org.mpris.MediaPlayer2"
@@ -86,7 +87,7 @@ class Mpris(dbus.service.Object):
             "HasTrackList": dbus.Boolean(False),
             "Identity": "Senada",
             "DesktopEntry": "senada",
-            "SupportedUriSchemes": dbus.Array(["yt", "spotify", "senada"], signature="s"),
+            "SupportedUriSchemes": dbus.Array(["yt", "senada", *(s.SCHEME for s in imports.SERVICES)], signature="s"),
             "SupportedMimeTypes": dbus.Array([], signature="s"),
         }
 
@@ -186,7 +187,7 @@ class Mpris(dbus.service.Object):
 
     @dbus.service.method(PLAYER_IFACE, in_signature="s")
     def OpenUri(self, uri):
-        if uri.startswith(("yt:track:", "spotify:track:")):
+        if uri.startswith("yt:track:") or imports.is_imported(uri):
             self.player.playUris([uri], 0)
         elif uri.startswith("senada:"):
             self.player.playContext(uri, "")

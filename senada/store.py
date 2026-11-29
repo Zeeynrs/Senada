@@ -276,7 +276,8 @@ class LocalStore:
 
     def add_search_history(self, query: str, limit: int = 12) -> list[str]:
         q = (query or "").strip()
-        if not q or q.startswith(("http://", "https://", "spotify:", "yt:", "local:", "senada:")):
+        if not q or q.startswith(("http://", "https://", "spotify:", "apple:", "deezer:", "tidal:", "soundcloud:", "yt:",
+                                  "local:", "senada:")):
             return self.search_history(limit)
         with self._lock:
             items = [x for x in self._data.get("searchHistory", [])

@@ -35,8 +35,9 @@ Item {
     readonly property bool liked: (library.likedRevision, library.isLiked(track.uri || ""))
     // 101 downloaded, 0-100 downloading, -1 waiting, -2 not downloaded
     readonly property int dl: (downloads.revision, downloads.progressRevision, downloads.stateOf(track.uri || ""))
-    readonly property bool downloadable: isYouTube || (track.uri || "").indexOf("spotify:track:") === 0
-    readonly property bool imported: (track.uri || "").indexOf("spotify:track:") === 0
+    // imported from another service (senada/imports.py): played through its YouTube Music match
+    readonly property bool imported: /^(spotify|apple|deezer|tidal|soundcloud):track:/.test(track.uri || "")
+    readonly property bool downloadable: isYouTube || imported
     readonly property bool unsure: imported && track.matchScore !== undefined && track.matchScore < library.matchThreshold
     readonly property bool wideTable: table && width - 2 * inset > 560
     readonly property bool albumColumn: width - 2 * inset > 760
@@ -415,9 +416,12 @@ Item {
             onTriggered: player.removeFromQueue(row.queueOffset)
         }
         MenuItem {
+            id: copyLink
+            readonly property string link: library.songLink(row.track)
+            visible: link !== ""
+            height: visible ? implicitHeight : 0
             text: I18n.t("Copy song link")
-            onTriggered: session.copy(row.isYouTube ? "https://music.youtube.com/watch?v=" + row.track.id
-                                                    : "https://open.spotify.com/track/" + row.track.id)
+            onTriggered: session.copy(link)
         }
     }
 }

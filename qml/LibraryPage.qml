@@ -57,7 +57,7 @@ Item {
                 onAccepted: library.importM3u(selectedFile)
             }
 
-            // inline import (Spotify or YouTube Music link)
+            // inline import (a link to a playlist of another service or YouTube Music)
             Rectangle {
                 id: importBox
                 visible: false
@@ -75,7 +75,7 @@ Item {
                         id: importField
                         Layout.fillWidth: true
                         iconName: "download"
-                        placeholderText: I18n.t("Paste a playlist or album link from Spotify or YouTube Music")
+                        placeholderText: I18n.t("Paste a playlist or album link (Spotify, Apple Music, Deezer, YouTube Music…)")
                         onAccepted: importBtn.clicked()
                     }
                     NButton {

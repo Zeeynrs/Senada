@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
-from . import net, ytmusic
+from . import imports, net, ytmusic
 from .config import IS_WINDOWS, PLAYBACK_FILE, read_json, write_private
 from .i18n import tr
 from .lru import BoundedCache
@@ -666,7 +666,7 @@ class Player(QObject):
                     url = watch_url(info["v"])  # slower: mpv's yt-dlp hook looks the stream up
                 self.engine.play(url)
             else:
-                if (track.get("uri") or "").startswith("spotify:"):
+                if imports.is_imported(track.get("uri")):
                     self.trackMatched.emit(track["uri"], {"matchScore": 0})  # shows the "pick a version" mark
                 self._give_up(track, token, "not_found")
 

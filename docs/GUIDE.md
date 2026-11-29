@@ -23,7 +23,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
   <tr>
     <td width="33%" valign="top"><h4>🎧 No account, no ads</h4>Open it and play. No Spotify Premium, no login, no cookies. Audio is played by MPV, so YouTube's ad player is never loaded.</td>
     <td width="33%" valign="top"><h4>🎤 Lyrics, word by word</h4>Synced lyrics from five sources. Karaoke fills each word as it is sung, with the romanization or a translation under the line if you like.</td>
-    <td width="33%" valign="top"><h4>📥 Bring your playlists</h4>Paste a Spotify or YouTube Music playlist or album link and the whole thing is copied into your library.</td>
+    <td width="33%" valign="top"><h4>📥 Bring your playlists</h4>Paste a playlist or album link from Spotify, Apple Music, Deezer, TIDAL, SoundCloud or YouTube Music and it is copied into your library.</td>
   </tr>
   <tr>
     <td valign="top"><h4>🏝️ Dynamic island</h4>A mini player at the top of the screen while Senada is minimized, or any time with <code>Ctrl+M</code>.</td>
@@ -42,7 +42,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 
 **🎵 Music**
 - Home, search, albums, artists and playlists from the **YouTube Music** catalog: new releases, trending, charts and community mixes.
-- **Import** public playlists and albums from **Spotify** (each song is matched on YouTube Music) and from **YouTube Music** (songs play right away).
+- **Import** public playlists and albums from **Spotify, Apple Music, Deezer, TIDAL and SoundCloud** (each song is matched on YouTube Music) and from **YouTube Music** (songs play right away).
 - **Radio**: right-click a song → *Play radio from this song*.
 - **Reorder the queue**: drag a song in *Up next* up or down to where you want it.
 - **Offline songs**: download a song, playlist or album and play it without internet, with its cover and lyrics (*right-click → Download for offline*).
@@ -147,7 +147,7 @@ Start it with `senada` or from your app launcher (Rofi, Wofi, tofi, KDE, GNOME, 
 ### 🚀 How to use
 
 1. Open Senada: you land on Home, no login screen.
-2. **Search** songs, artists, albums or playlists (`Ctrl+F`). You can also paste a YouTube Music or Spotify link there.
+2. **Search** songs, artists, albums or playlists (`Ctrl+F`). You can also paste a link from YouTube Music, Spotify, Apple Music, Deezer, TIDAL or SoundCloud there.
 3. Click **♡** in the player bar to keep a song in *Liked Songs*, or **♡** on an album / playlist / artist page to save it to your library.
 4. Make a playlist with the **+** in the sidebar, or right-click a song → *Add to playlist*.
 
@@ -159,10 +159,14 @@ Open **Library → Import playlist** (or *Settings → Profile & Library*), past
 | :--- | :--- | :--- |
 | **YouTube Music** / YouTube | `music.youtube.com/playlist?list=…`, an album link, or a song link copied while playing from a playlist | Copied as it is; songs play right away. Up to 5,000 songs. |
 | **Spotify** | `open.spotify.com/playlist/…` or `…/album/…` | Each song is matched on YouTube Music in the background. Up to 10,000 songs. |
+| **Apple Music** | `music.apple.com/…/playlist/…` or `…/album/…` | Matched on YouTube Music. Albums in full; a playlist up to the first 100 songs or so (what its page shows). |
+| **Deezer** | `deezer.com/…/playlist/…` or `…/album/…`, also `link.deezer.com` short links | Matched on YouTube Music. The whole playlist, read from Deezer's public API. |
+| **TIDAL** | `tidal.com/browse/playlist/…` or `…/album/…` | Matched on YouTube Music. Read from TIDAL's embed player, which does not give song lengths, so a few matches may need a check. |
+| **SoundCloud** | `soundcloud.com/<user>/sets/…` | Matched on YouTube Music. Many SoundCloud uploads (remixes, demos) are not there and get the **?** mark. |
 
 The playlist must be **public** (or unlisted on YouTube). *Liked Songs* on Spotify or YouTube Music are private, so they cannot be read without a login: copy those songs into a public playlist and import that.
 
-For Spotify imports, title, artist and length are compared, and other versions (live, cover, karaoke, remix, slowed / sped up) are avoided unless that is what the song is. A song Senada is unsure about gets a **?** mark: click it (or right-click → *Pick another version…*) to see every candidate with its score, listen to them and pick the right one. Your choice is remembered.
+For imports from these services, title, artist and length are compared, and other versions (live, cover, karaoke, remix, slowed / sped up) are avoided unless that is what the song is. A song Senada is unsure about gets a **?** mark: click it (or right-click → *Pick another version…*) to see every candidate with its score, listen to them and pick the right one. Your choice is remembered.
 
 #### 🎤 Lyrics
 
@@ -212,6 +216,7 @@ Senada has no account and no server of its own, and it collects nothing. It only
 | **YouTube Music** | Browsing, searching, playing | Your searches and the songs you play, like any visitor |
 | **Lyrics sources** (BetterLyrics, LRCLIB, KuGou, NetEase, YouTube Music) | A song starts | Which song it is: title, artist and length (YouTube Music: its video id) |
 | **Spotify** | Only when you import a Spotify link | The public playlist or album link |
+| **Apple Music, Deezer, TIDAL, SoundCloud** | Only when you import a link from that service | The public playlist or album link |
 | **Google Translate** | Only if you switch on translation with it | The text of the lyrics |
 | **Discord** (the app on your computer) | Only if you switch on Rich Presence | The song you are playing |
 | **Libre.fm / Last.fm** | Only if you connect an account | The songs you play (title, artist, album, length) |
@@ -345,7 +350,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
   <tr>
     <td width="33%" valign="top"><h4>🎧 Tanpa akun, tanpa iklan</h4>Buka lalu putar. Tidak perlu Spotify Premium, login, atau cookie. Audio diputar oleh MPV, jadi pemutar iklan YouTube tidak pernah dimuat.</td>
     <td width="33%" valign="top"><h4>🎤 Lirik, kata demi kata</h4>Lirik tersinkron dari lima sumber. Karaoke mengisi setiap kata saat dinyanyikan, dengan romanisasi atau terjemahan di bawah baris kalau kamu mau.</td>
-    <td width="33%" valign="top"><h4>📥 Bawa playlist-mu</h4>Tempel link playlist atau album Spotify maupun YouTube Music, dan seluruh isinya disalin ke library-mu.</td>
+    <td width="33%" valign="top"><h4>📥 Bawa playlist-mu</h4>Tempel link playlist atau album dari Spotify, Apple Music, Deezer, TIDAL, SoundCloud, atau YouTube Music, dan isinya disalin ke library-mu.</td>
   </tr>
   <tr>
     <td valign="top"><h4>🏝️ Dynamic island</h4>Pemutar mini di atas layar saat Senada diminimalkan, atau kapan saja dengan <code>Ctrl+M</code>.</td>
@@ -364,7 +369,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 
 **🎵 Musik**
 - Beranda, pencarian, album, artis, dan playlist dari katalog **YouTube Music**: rilis baru, trending, tangga lagu, dan mix komunitas.
-- **Impor** playlist dan album publik dari **Spotify** (setiap lagu dicocokkan di YouTube Music) dan dari **YouTube Music** (lagu langsung bisa diputar).
+- **Impor** playlist dan album publik dari **Spotify, Apple Music, Deezer, TIDAL, dan SoundCloud** (setiap lagu dicocokkan di YouTube Music) dan dari **YouTube Music** (lagu langsung bisa diputar).
 - **Radio**: klik kanan lagu → *Putar radio dari lagu ini*.
 - **Atur urutan antrean**: seret lagu di *Berikutnya* naik atau turun ke posisi yang kamu mau.
 - **Lagu offline**: unduh lagu, playlist, atau album lalu putar tanpa internet, lengkap dengan sampul dan liriknya (*klik kanan → Unduh untuk offline*).
@@ -469,7 +474,7 @@ Jalankan dengan `senada` atau dari app launcher (Rofi, Wofi, tofi, KDE, GNOME, �
 ### 🚀 Cara pakai
 
 1. Buka Senada: langsung masuk ke Beranda, tanpa layar login.
-2. **Cari** lagu, artis, album, atau playlist (`Ctrl+F`). Link YouTube Music atau Spotify juga bisa ditempel di sana.
+2. **Cari** lagu, artis, album, atau playlist (`Ctrl+F`). Link dari YouTube Music, Spotify, Apple Music, Deezer, TIDAL, atau SoundCloud juga bisa ditempel di sana.
 3. Klik **♡** di bilah pemutar untuk menyimpan lagu ke *Lagu yang Disukai*, atau **♡** di halaman album / playlist / artis untuk menyimpannya ke library.
 4. Buat playlist dengan tombol **+** di sidebar, atau klik kanan lagu → *Tambah ke playlist*.
 
@@ -481,10 +486,14 @@ Buka **Library → Impor playlist** (atau *Pengaturan → Profil & Library*), te
 | :--- | :--- | :--- |
 | **YouTube Music** / YouTube | `music.youtube.com/playlist?list=…`, link album, atau link lagu yang disalin saat diputar dari playlist | Disalin apa adanya; lagu langsung bisa diputar. Sampai 5.000 lagu. |
 | **Spotify** | `open.spotify.com/playlist/…` atau `…/album/…` | Setiap lagu dicocokkan dengan YouTube Music di latar belakang. Sampai 10.000 lagu. |
+| **Apple Music** | `music.apple.com/…/playlist/…` atau `…/album/…` | Dicocokkan di YouTube Music. Album lengkap; playlist sampai sekitar 100 lagu pertama (yang tampil di halamannya). |
+| **Deezer** | `deezer.com/…/playlist/…` atau `…/album/…`, juga link pendek `link.deezer.com` | Dicocokkan di YouTube Music. Seluruh playlist, dibaca dari API publik Deezer. |
+| **TIDAL** | `tidal.com/browse/playlist/…` atau `…/album/…` | Dicocokkan di YouTube Music. Dibaca dari pemutar embed TIDAL yang tidak menyertakan durasi lagu, jadi beberapa hasil cocokan mungkin perlu dicek. |
+| **SoundCloud** | `soundcloud.com/<user>/sets/…` | Dicocokkan di YouTube Music. Banyak unggahan SoundCloud (remix, demo) tidak ada di sana dan mendapat tanda **?**. |
 
 Playlist-nya harus **publik** (atau tidak publik/unlisted di YouTube). *Lagu yang Disukai* di Spotify maupun YouTube Music bersifat privat, jadi tidak bisa dibaca tanpa login: salin lagu-lagunya ke playlist publik lalu impor playlist itu.
 
-Untuk impor dari Spotify, judul, artis, dan durasi dibandingkan, dan versi lain (live, cover, karaoke, remix, slowed / sped up) dihindari kecuali lagunya memang begitu. Lagu yang pencocokannya kurang yakin diberi tanda **?**: klik tanda itu (atau klik kanan → *Pilih versi lain…*) untuk melihat semua kandidat beserta skornya, mencobanya, dan memilih yang benar. Pilihanmu diingat.
+Untuk impor dari layanan-layanan ini, judul, artis, dan durasi dibandingkan, dan versi lain (live, cover, karaoke, remix, slowed / sped up) dihindari kecuali lagunya memang begitu. Lagu yang pencocokannya kurang yakin diberi tanda **?**: klik tanda itu (atau klik kanan → *Pilih versi lain…*) untuk melihat semua kandidat beserta skornya, mencobanya, dan memilih yang benar. Pilihanmu diingat.
 
 #### 🎤 Lirik
 
@@ -534,6 +543,7 @@ Senada tidak punya akun maupun server sendiri, dan tidak mengumpulkan apa pun. S
 | **YouTube Music** | Menjelajah, mencari, memutar | Pencarian dan lagu yang kamu putar, seperti pengunjung biasa |
 | **Sumber lirik** (BetterLyrics, LRCLIB, KuGou, NetEase, YouTube Music) | Saat lagu dimulai | Lagu apa itu: judul, artis, dan durasi (YouTube Music: id video-nya) |
 | **Spotify** | Hanya saat kamu mengimpor link Spotify | Link playlist atau album publiknya |
+| **Apple Music, Deezer, TIDAL, SoundCloud** | Hanya saat kamu mengimpor link dari layanan itu | Link playlist atau album publiknya |
 | **Google Translate** | Hanya jika kamu menyalakan terjemahan dengannya | Teks liriknya |
 | **Discord** (aplikasi di komputermu) | Hanya jika kamu menyalakan Rich Presence | Lagu yang sedang diputar |
 | **Libre.fm / Last.fm** | Hanya jika kamu menyambungkan akun | Lagu yang kamu putar (judul, artis, album, durasi) |

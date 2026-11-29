@@ -114,7 +114,7 @@ Item {
                         Label {
                             Layout.fillWidth: true
                             text: page.resume ? page.resume.artists + (page.resume.album ? " • " + page.resume.album : "")
-                                              : I18n.t("Search songs, open albums or import a playlist from Spotify or YouTube Music.")
+                                              : I18n.t("Search songs, open albums or import a playlist from Spotify, Apple Music, Deezer and more.")
                             color: Theme.dim
                             font.pixelSize: 13
                             elide: Text.ElideRight
@@ -198,7 +198,7 @@ Item {
                     QuickAction {
                         iconName: "download"
                         title: I18n.t("Import a playlist")
-                        subtitle: I18n.t("From Spotify or YouTube Music")
+                        subtitle: I18n.t("From Spotify, Apple Music, Deezer and more")
                         onClicked: Nav.go("library")
                     }
                 }

@@ -24,6 +24,7 @@ from PySide6.QtNetwork import QLocalSocket
 
 from .config import DISCORD_APP_ID, IS_WINDOWS
 from .i18n import tr
+from . import imports
 from .links import track_link
 
 logger = logging.getLogger("senada.discord")
@@ -98,7 +99,8 @@ def build_activity(state: dict, position_ms: int, speed: float, show_paused: boo
     activity["assets"] = assets
     link = track_link(state)
     if link:
-        label = tr("Listen on YouTube Music") if "youtube.com" in link else tr("Open on Spotify")
+        label = tr("Listen on YouTube Music") if "youtube.com" in link \
+            else tr("Open on {service}", service=imports.service_name(state.get("uri", "")))
         activity["buttons"] = [{"label": clip(label, 32), "url": link}]
     return activity
 

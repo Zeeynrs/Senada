@@ -10,8 +10,20 @@ CHANGELOG = [
     {
         "version": "next",
         "date": "",
-        "en": {"new": [], "fixed": []},
-        "id": {"new": [], "fixed": []},
+        "en": {
+            "new": [
+                "Import playlists and albums from Apple Music, Deezer, TIDAL and SoundCloud by link, like Spotify: "
+                "each song is matched on YouTube Music. Their links also work in search.",
+            ],
+            "fixed": [],
+        },
+        "id": {
+            "new": [
+                "Impor playlist dan album dari Apple Music, Deezer, TIDAL, dan SoundCloud lewat link, seperti Spotify: "
+                "setiap lagu dicocokkan di YouTube Music. Link-nya juga bisa dipakai di pencarian.",
+            ],
+            "fixed": [],
+        },
     },
     {
         "version": "1.2.0",

@@ -12,7 +12,7 @@ Item {
     // library actions
     property bool canSave: false     // catalog album/playlist/artist: heart = keep in the library
     property bool saved: false
-    property bool canImport: false   // public Spotify page: copy into an own playlist
+    property bool canImport: false   // another service's page: copy into an own playlist
     property bool isLocal: false     // own playlist: rename / delete
     property bool canSync: false     // imported playlist with source link
     property bool canExport: false   // has tracks to export to M3U

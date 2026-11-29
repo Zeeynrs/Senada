@@ -21,7 +21,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from . import net
+from . import imports, net
 from .childproc import kill_tree
 from .config import DOWNLOADS_DIR, DOWNLOADS_FILE, NO_WINDOW, read_json, write_private
 from .i18n import tr, trn
@@ -159,7 +159,7 @@ class Downloads(QObject):
                 uri = t.get("uri") or ""
                 if not uri or uri in busy or self._find(uri):
                     continue
-                if not uri.startswith(("yt:track:", "spotify:track:")):
+                if not (uri.startswith("yt:track:") or imports.is_imported(uri)):
                     continue
                 self._queue.append(dict(t))
                 busy.add(uri)

@@ -87,7 +87,7 @@ Item {
                     height: 50
                     font.pixelSize: 15
                     iconName: "search"
-                    placeholderText: I18n.t("What do you want to hear? (or paste a Spotify/YouTube Music link)")
+                    placeholderText: I18n.t("What do you want to hear? (or paste a playlist link)")
                     onTextChanged: {
                         suggestDebounce.restart()
                         debounce.restart()
@@ -110,7 +110,7 @@ Item {
             // live autocomplete suggestions while typing
             Flow {
                 width: Math.min(720, parent.width)
-                visible: page.typed && !field.text.trim().startsWith("http") && !field.text.trim().startsWith("spotify:") && (library.suggestions || []).length > 0
+                visible: page.typed && !field.text.trim().startsWith("http") && !/^(spotify|apple|deezer|tidal|soundcloud):/.test(field.text.trim()) && (library.suggestions || []).length > 0
                 spacing: 8
                 Repeater {
                     model: library.suggestions || []
@@ -304,7 +304,7 @@ Item {
                     font.weight: Font.Bold
                 }
                 Label {
-                    text: I18n.t("Try one of these, or paste a Spotify or YouTube Music playlist link.")
+                    text: I18n.t("Try one of these, or paste a playlist link from Spotify, Apple Music, Deezer, TIDAL, SoundCloud or YouTube Music.")
                     color: Theme.dim
                     font.pixelSize: 13
                 }

@@ -7,7 +7,7 @@ from unittest import mock
 
 try:
     from PySide6.QtCore import QCoreApplication
-    from senada import library as lib, localfiles
+    from senada import library as lib, localfiles, spotify_import
     from senada.store import LocalStore
     APP = QCoreApplication.instance() or QCoreApplication([])
 except ImportError:  # PySide6 not installed
@@ -168,8 +168,7 @@ class LibraryStage4Tests(unittest.TestCase):
                 make_track("sp:track:2", "Brand New", "Art2"),
             ]
         }
-        with mock.patch.object(lib.spotify_import, "parse_link", return_value=("playlist", "37i9dQZF1DXcBWIGoYBM5M")), \
-             mock.patch.object(lib.spotify_import, "fetch", return_value=fresh), \
+        with mock.patch.object(spotify_import, "fetch", return_value=fresh), \
              mock.patch.object(self.library, "matchTracks"):
             self.library.syncImportedPlaylist(pid)
 
@@ -178,6 +177,17 @@ class LibraryStage4Tests(unittest.TestCase):
         self.assertEqual(pl["tracks"][0]["imageSmall"], "http://cover/small")
         self.assertEqual(pl["tracks"][0]["matchScore"], 91)
         self.assertEqual(pl["tracks"][1]["name"], "Brand New")
+
+    def test_sync_a_playlist_imported_from_deezer(self):
+        from senada import import_deezer
+        pid = self.store.create_playlist("Deezer Sync", [make_track("deezer:track:1", "Old", "Art")],
+                                         source="https://www.deezer.com/playlist/9")
+        fresh = {"tracks": [make_track("deezer:track:1", "Old", "Art"), make_track("deezer:track:2", "New", "Art")]}
+        with mock.patch.object(import_deezer, "fetch", return_value=fresh) as fetch, \
+             mock.patch.object(self.library, "matchTracks"):
+            self.library.syncImportedPlaylist(pid)
+        fetch.assert_called_once_with("playlist", "9")
+        self.assertEqual([t["uri"] for t in self.store.playlist(pid)["tracks"]], ["deezer:track:1", "deezer:track:2"])
 
     def test_move_and_dedupe_via_library_slots(self):
         pid = self.store.create_playlist("List", [
