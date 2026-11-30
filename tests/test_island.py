@@ -1,10 +1,13 @@
-"""The Hyprland rules for the mini player match its window (run: python -m unittest discover tests)."""
+"""Mini player settings migration and Hyprland window rules."""
 
+import json
 import re
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from senada import island
+from senada import config, island
 
 QML = (Path(__file__).resolve().parent.parent / "qml" / "MiniPlayer.qml").read_text()
 
@@ -29,6 +32,18 @@ class Rules(unittest.TestCase):
         self.assertIn("pin = true", rule)
         self.assertIn("move (0+(monitor_w-0)*0.5-window_w*0.5) (0), title:^(Senada mini player)$",
                       island.legacy_rules())
+
+
+class Settings(unittest.TestCase):
+    def test_saved_island_style_falls_back_to_classic_when_removed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            with mock.patch.object(config, "SETTINGS_FILE", path):
+                for saved, expected in (("lyrics", "classic"), ("glass", "classic"),
+                                        ("classic", "classic"), ("wave", "wave"), ("notch", "notch")):
+                    with self.subTest(saved=saved):
+                        path.write_text(json.dumps({"island_style": saved}))
+                        self.assertEqual(config.Settings()["island_style"], expected)
 
 
 if __name__ == "__main__":

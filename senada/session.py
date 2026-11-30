@@ -12,7 +12,7 @@ from PySide6.QtCore import Property, QCoreApplication, QObject, QStandardPaths, 
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QImage, QRegion, QWindow
 
 from . import i18n, island
-from .config import LIBRARY_FILE, LOG_DIR
+from .config import LIBRARY_FILE, LOG_DIR, normalize_island_style
 
 
 def _os_user_name() -> str:
@@ -31,8 +31,6 @@ def _os_user_name() -> str:
 
 # full view styles (qml/ImmersivePlayer.qml); the first is the default
 IMMERSIVE_STYLES = ("visualizer", "vinyl", "poster", "cinema")
-# mini player styles (qml/MiniPlayer.qml); the first is the default
-ISLAND_STYLES = ("classic", "wave", "lyrics", "glass", "notch")
 ISLAND_DOCK_MIN, ISLAND_DOCK_MAX, ISLAND_DOCK_DEFAULT = 5, 15, 10
 # settings that are one of a few words; the first of each is the default.
 # lyrics_*: how lyrics look and move (qml/LyricLine.qml, qml/LyricsView.qml); player_bar: docked
@@ -279,11 +277,10 @@ class Session(QObject):
     lyricsInterlude = Property(bool, *_setting("lyrics_interlude"), notify=changed)
 
     def _get_island_style(self):
-        style = self.settings["island_style"]
-        return style if style in ISLAND_STYLES else ISLAND_STYLES[0]
+        return normalize_island_style(self.settings["island_style"])
 
     def _set_island_style(self, value):
-        self.settings["island_style"] = value if value in ISLAND_STYLES else ISLAND_STYLES[0]
+        self.settings["island_style"] = normalize_island_style(value)
         self.changed.emit()
 
     islandStyle = Property(str, _get_island_style, _set_island_style, notify=changed)

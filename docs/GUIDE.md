@@ -77,7 +77,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 - **Player bar**: docked along the bottom, or **floating** as a rounded card that takes on the song's blurred cover and colour.
 - **Full-screen player** in four styles: the cover large with the music's spectrum on the seek bar (*cava*), a spinning **vinyl record** with a tonearm, a magazine **poster**, or a **cinema** screen with the lyrics as subtitles.
 - **Seek bar styles**: a line, a wave, a waveform or dots.
-- **Mini player** in five styles: classic, sound wave, running lyrics, cover glass or vinyl notch; it tucks into the top edge after a while (5–15 s, or never). The vinyl notch always sits in the top edge with the cover, the sung line, a spinning record and sound bars under it, and opens to the controls and the lyrics when you point at it.
+- The **mini player** has three styles (Classic, Sound wave and Vinyl notch). It tucks into the top edge after a while (5–15 s, or never). The vinyl notch always sits in the top edge with the cover, the sung line, a spinning record and sound bars under it, and opens to the controls and the lyrics when you point at it.
 - **Glass effect** (optional): choose *Album cover* or *Transparent* (acrylic on Windows 11, blur on Hyprland / KDE) in *Settings → Appearance → Glass effect*. **Liquid Glass is temporarily disabled while it is being reworked**; saved Liquid Glass preferences use the standard appearance.
 - Settings with search, and a **What's new** page with the changes in each release.
 
@@ -406,7 +406,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 - **Player bar**: menempel di bawah, atau **mengambang** sebagai kartu membulat yang ikut berwarna cover lagu yang diburamkan.
 - **Player layar penuh** dengan empat gaya: sampul besar dengan spektrum musik di atas seek bar (*cava*), **piringan hitam** yang berputar dengan lengan jarum, **poster** majalah, atau **layar bioskop** dengan lirik sebagai subtitle.
 - **Gaya bilah progres**: garis, gelombang, bentuk gelombang, atau titik-titik.
-- **Pemutar mini** dengan lima gaya: klasik, gelombang suara, lirik berjalan, kaca sampul, atau notch vinyl; setelah beberapa saat (5–15 detik, atau tidak pernah) ia terselip di tepi atas layar. Notch vinyl selalu menempel di tepi atas dengan sampul, baris yang dinyanyikan, piringan hitam yang berputar, dan batang suara di bawahnya, lalu terbuka menampilkan kontrol dan lirik saat diarahkan kursor.
+- **Pemutar mini** punya tiga gaya (Klasik, Gelombang suara, dan Notch vinyl). Setelah beberapa saat (5–15 detik, atau tidak pernah), pemutar mini terselip di tepi atas layar. Notch vinyl selalu menempel di tepi atas dengan sampul, baris yang dinyanyikan, piringan hitam yang berputar, dan batang suara di bawahnya, lalu terbuka menampilkan kontrol dan lirik saat diarahkan kursor.
 - **Efek kaca** (opsional): pilih *Sampul album* atau *Transparan* (acrylic di Windows 11, blur di Hyprland / KDE) di *Pengaturan → Tampilan → Efek kaca*. **Liquid Glass dinonaktifkan sementara dan sedang dikembangkan ulang**; pengaturan Liquid Glass yang sudah tersimpan memakai tampilan standar.
 - Pengaturan dengan kolom cari, dan halaman **Apa yang baru** berisi perubahan di setiap rilis.
 

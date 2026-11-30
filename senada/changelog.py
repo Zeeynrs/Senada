@@ -18,7 +18,9 @@ CHANGELOG = [
                 "Listen together: friends scan a code of their own and add songs to the queue from their phones, "
                 "with their name next to each song.",
             ],
-            "fixed": [],
+            "fixed": [
+                "The Running lyrics and Cover glass mini player styles were removed. Users of either style move to Classic.",
+            ],
         },
         "id": {
             "new": [
@@ -28,7 +30,9 @@ CHANGELOG = [
                 "Dengar bareng: teman memindai kode khusus dan menambahkan lagu ke antrean dari HP mereka, "
                 "dengan nama mereka di samping setiap lagu.",
             ],
-            "fixed": [],
+            "fixed": [
+                "Gaya Lirik berjalan dan Kaca sampul dihapus dari pemutar mini. Pengguna kedua gaya itu otomatis beralih ke Klasik.",
+            ],
         },
     },
     {

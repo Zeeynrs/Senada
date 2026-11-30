@@ -1,7 +1,6 @@
 import QtQuick
 
-// A small drawing of the mini player in one style, for the cards in Settings → Appearance
-// (see MiniPlayer.qml): classic, wave, lyrics, glass, notch.
+// A small drawing of the mini player for the style cards in Settings → Mini player & tray.
 Item {
     id: ip
     property string style: "classic"
@@ -21,16 +20,8 @@ Item {
         radius: height / 2
         color: "#0b0b0c"
         border.width: 1
-        border.color: ip.style === "glass" ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(1, 1, 1, 0.1)
-        gradient: ip.style === "glass" ? glass : null
+        border.color: Qt.rgba(1, 1, 1, 0.1)
         clip: true
-        Gradient {
-            id: glass
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: "#8a3a52" }
-            GradientStop { position: 0.5; color: "#4a2a3c" }
-            GradientStop { position: 1; color: "#26303f" }
-        }
 
         // cover
         Rectangle {
@@ -50,26 +41,26 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 3
             Rectangle {
-                width: pill.width * (ip.style === "lyrics" ? 0.2 : 0.3)
-                height: ip.style === "lyrics" ? 2.5 : 3.5
+                width: pill.width * 0.3
+                height: 3.5
                 radius: 1.5
-                color: ip.style === "lyrics" ? Qt.rgba(1, 1, 1, 0.45) : "#ffffff"
+                color: "#ffffff"
             }
             Rectangle {
-                width: pill.width * (ip.style === "lyrics" ? 0.36 : 0.2)
-                height: ip.style === "lyrics" ? 3.5 : 2.5
+                width: pill.width * 0.2
+                height: 2.5
                 radius: 1.5
-                color: ip.style === "lyrics" ? "#ffffff" : Qt.rgba(1, 1, 1, 0.45)
+                color: Qt.rgba(1, 1, 1, 0.45)
             }
         }
-        // right side: the time and a ring, sound bars, or a plain play mark
+        // right side: a play / pause ring beside the time or sound bars
         Row {
             anchors.right: parent.right
             anchors.rightMargin: pill.height * 0.3
             anchors.verticalCenter: parent.verticalCenter
             spacing: pill.height * 0.22
             Rectangle {  // the time
-                visible: ip.style === "classic" || ip.style === "glass"
+                visible: ip.style === "classic"
                 anchors.verticalCenter: parent.verticalCenter
                 width: pill.width * 0.1; height: 2.5; radius: 1.25
                 color: Qt.rgba(1, 1, 1, 0.5)
@@ -91,13 +82,13 @@ Item {
                     }
                 }
             }
-            Rectangle {  // play / pause, in a ring that fills up (not in the lyrics style)
+            Rectangle {  // play / pause, in a ring that fills up
                 anchors.verticalCenter: parent.verticalCenter
                 width: pill.height * 0.56
                 height: width
                 radius: width / 2
                 color: "transparent"
-                border.width: ip.style === "lyrics" ? 0 : 1.5
+                border.width: 1.5
                 border.color: Qt.rgba(1, 1, 1, 0.3)
                 Rectangle {
                     anchors.centerIn: parent
@@ -106,16 +97,6 @@ Item {
                     radius: 1
                 }
             }
-        }
-        // lyrics: the progress line along the bottom
-        Rectangle {
-            visible: ip.style === "lyrics"
-            x: pill.height / 2
-            y: pill.height - 4
-            width: pill.width - pill.height
-            height: 1.5
-            color: Qt.rgba(1, 1, 1, 0.15)
-            Rectangle { width: parent.width * 0.45; height: parent.height; color: ip.warm }
         }
     }
 

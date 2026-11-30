@@ -10,7 +10,7 @@ from unittest import mock
 
 from PySide6.QtCore import QCoreApplication, QUrl
 
-from senada import backup
+from senada import backup, config
 from senada.store import LocalStore
 
 APP = QCoreApplication.instance() or QCoreApplication([])
@@ -139,6 +139,21 @@ class Restore(unittest.TestCase):
         self.assertEqual(self.restarts, [True])
         # and it is on disk
         self.assertEqual(LocalStore(self.dir / "library.json").liked()[0]["uri"], "yt:track:1")
+
+    def test_removed_island_styles_restore_as_classic(self):
+        path = self.dir / "settings.json"
+        with mock.patch.object(config, "SETTINGS_FILE", path):
+            settings = config.Settings()
+            restorer = backup.Backup(self.store, settings)
+            for style in ("lyrics", "glass"):
+                with self.subTest(style=style):
+                    settings["island_style"] = "notch"
+                    data = backup.make_backup(LIBRARY, {"island_style": style, "glass": "cover"})
+                    self.file.write_text(json.dumps(data), encoding="utf-8")
+                    self.assertTrue(restorer.restore(QUrl.fromLocalFile(str(self.file)), "replace", True))
+                    self.assertEqual(settings["island_style"], "classic")
+                    self.assertEqual(config.read_json(path)["island_style"], "classic")
+                    self.assertEqual(settings["glass"], "cover")
 
     def test_export_and_inspect(self):
         out = self.dir / "export"

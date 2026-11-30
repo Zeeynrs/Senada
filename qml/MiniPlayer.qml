@@ -8,11 +8,9 @@ import QtQuick.Shapes
 // is minimized. It shows the song, how far along it is, play / pause and a button back to the
 // full window; the arrow opens it wider, with the controls and the lyrics.
 //
-// Styles (Settings → Appearance → Mini player, session.islandStyle):
+// Styles (Settings → Mini player & tray, session.islandStyle):
 //   classic  black pill, the time, play / pause in a ring that fills up as the song plays
 //   wave     black pill with sound bars in the song's colour (live with cava, else a rhythm)
-//   lyrics   the sung line slides in under the title, a thin progress line along the bottom
-//   glass    the album cover blurred behind the pill, lit with the song's colour
 //   notch    always tucked into the top edge: the cover, the sung line and a spinning record,
 //            sound bars hanging under it; pointing at it opens the controls and the lyrics
 //            (IslandNotch.qml)
@@ -44,8 +42,6 @@ Window {
     readonly property bool notchStyle: style === "notch"
     // the song's colour, bright enough to read on black
     readonly property color glow: Theme.mix(Theme.accent, Qt.rgba(1, 1, 1, 1), 0.25)
-    readonly property string sungLine: lyrics.synced && lyrics.current >= 0 && lyrics.current < lyrics.lines.length
-                                       ? (lyrics.lines[lyrics.current].text || "♪") : ""
 
     readonly property int margin: 12           // see-through room around the pill
     readonly property int compactW: 380
@@ -127,45 +123,6 @@ Window {
     onNotchStyleChanged: updateInputArea()
     onHasTrackChanged: updateInputArea()
 
-    // ---- glass: the cover, blurred and cut to the pill's shape -------------------------------
-    Item {
-        id: glassArt
-        visible: false
-        x: pill.x; y: pill.y; width: pill.width; height: pill.height
-        Image {
-            anchors.fill: parent
-            source: island.style === "glass" ? (island.s.image || island.s.imageSmall || "") : ""
-            fillMode: Image.PreserveAspectCrop
-            sourceSize: Qt.size(256, 256)
-            asynchronous: true
-        }
-    }
-    Rectangle {
-        id: glassShape
-        visible: false
-        layer.enabled: true
-        x: pill.x; y: pill.y; width: pill.width; height: pill.height
-        radius: pill.radius
-        topLeftRadius: pill.topLeftRadius
-        topRightRadius: pill.topRightRadius
-        color: "black"
-    }
-    MultiEffect {
-        visible: island.style === "glass"
-        x: pill.x; y: pill.y; width: pill.width; height: pill.height
-        source: glassArt
-        autoPaddingEnabled: false   // the blur stays inside the pill, so the mask lines up with it
-        blurEnabled: true
-        blur: 1.0
-        blurMax: 48
-        saturation: 0.7
-        brightness: -0.08
-        maskEnabled: true
-        maskSource: glassShape
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: 1.0
-    }
-
     Rectangle {
         id: pill
         objectName: "islandPill"
@@ -181,25 +138,15 @@ Window {
         // tucked: the top corners go square against the edge of the screen
         topLeftRadius: radius * island.floating
         topRightRadius: radius * island.floating
-        // glass: a dark veil over the blurred cover, lit from the left with the song's colour
-        color: island.style === "glass" ? "transparent" : "#0b0b0c"
-        gradient: island.style === "glass" ? glassVeil : null
+        color: "#0b0b0c"
         // the edge fades away as the island tucks into the screen's edge
-        property color edge: island.style === "glass" ? Qt.rgba(1, 1, 1, 0.16)
-                           : island.playing ? Theme.alpha(Theme.mix(Theme.accent, Qt.rgba(1, 1, 1, 1), 0.35), 0.35) : Qt.rgba(1, 1, 1, 0.09)
+        property color edge: island.playing ? Theme.alpha(Theme.mix(Theme.accent, Qt.rgba(1, 1, 1, 1), 0.35), 0.35)
+                                            : Qt.rgba(1, 1, 1, 0.09)
         Behavior on edge { ColorAnimation { duration: 600 } }
         border.width: 1
         border.color: Qt.rgba(edge.r, edge.g, edge.b, edge.a * island.floating)
         antialiasing: true
         clip: true
-
-        Gradient {
-            id: glassVeil
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.alpha(Theme.mix(Theme.accent, Qt.rgba(0, 0, 0, 1), 0.3), 0.45) }
-            GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.3) }
-            GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.45) }
-        }
 
         palette.windowText: "#f5f5f5"
         palette.text: "#f5f5f5"
@@ -275,49 +222,41 @@ Window {
                     }
                 }
 
-                // title and artist (lyrics: the title, then the sung line)
+                // title and artist
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 40
                     Layout.leftMargin: 10
                     spacing: 1
-                    readonly property bool ticker: island.style === "lyrics" && island.hasTrack && island.sungLine !== ""
                     Label {
                         Layout.fillWidth: true
                         text: island.hasTrack ? island.s.name : I18n.t("Nothing playing yet")
                         elide: Text.ElideRight
-                        color: parent.ticker ? Qt.rgba(1, 1, 1, 0.6) : "#ffffff"
-                        font.pixelSize: parent.ticker ? 11 : (island.dock > 0.5 ? 14 : 13)
-                        font.weight: parent.ticker ? Font.Normal : Font.DemiBold
+                        color: "#ffffff"
+                        font.pixelSize: island.dock > 0.5 ? 14 : 13
+                        font.weight: Font.DemiBold
                     }
                     Label {
                         Layout.fillWidth: true
                         Layout.maximumHeight: implicitHeight * island.floating
-                        visible: island.hasTrack && !parent.ticker && island.floating > 0.01
+                        visible: island.hasTrack && island.floating > 0.01
                         opacity: island.floating
                         text: island.s.artists || ""
                         elide: Text.ElideRight
                         color: Qt.rgba(1, 1, 1, 0.6)
                         font.pixelSize: 11
                     }
-                    LyricTicker {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 18
-                        visible: parent.ticker
-                        text: island.sungLine
-                    }
                 }
 
                 Label {
-                    readonly property real shown: island.style === "classic" || island.style === "glass"
-                                                   ? island.floating * island.compact : 0
+                    readonly property real shown: island.style === "classic" ? island.floating * island.compact : 0
                     visible: island.hasTrack && shown > 0.01
                     opacity: shown
                     clip: true
                     Layout.leftMargin: 10 * shown
                     Layout.preferredWidth: implicitWidth * shown
                     text: Theme.fmt(player.position) + " / " + Theme.fmt(island.s.durationMs)
-                    color: Qt.rgba(1, 1, 1, island.style === "glass" ? 0.75 : 0.6)
+                    color: Qt.rgba(1, 1, 1, 0.6)
                     font.pixelSize: 11
                     font.features: { "tnum": 1 }
                 }
@@ -359,7 +298,6 @@ Window {
                         Shape {
                             anchors.centerIn: parent
                             width: 38; height: 38
-                            visible: island.style !== "lyrics"   // that style draws the progress along the bottom
                             preferredRendererType: Shape.CurveRenderer
                             ShapePath {
                                 strokeColor: Qt.rgba(1, 1, 1, 0.14)
@@ -414,24 +352,6 @@ Window {
                     onClicked: island.restore()
                 }
             }
-
-            // lyrics: how far the song is, a thin line along the bottom of the pill
-            Rectangle {
-                visible: island.style === "lyrics" && island.hasTrack && opacity > 0.01
-                opacity: island.floating * island.compact
-                x: island.compactH / 2
-                y: parent.height - 5
-                width: parent.width - island.compactH
-                height: 2
-                radius: 1
-                color: Qt.rgba(1, 1, 1, 0.12)
-                Rectangle {
-                    width: parent.width * island.progress
-                    height: parent.height
-                    radius: 1
-                    color: island.glow
-                }
-            }
         }
 
         // ---- opened wider: seek bar, controls, lyrics ------------------------------------
@@ -482,8 +402,7 @@ Window {
                 Layout.fillHeight: true
                 Layout.topMargin: 4
 
-                // lines fade out at the edges instead of being cut (a mask, so it works on
-                // the black pill and on the glass alike)
+                // lines fade out at the edges of the pill
                 Item {
                     id: lyricsBox
                     anchors.fill: parent
@@ -570,7 +489,6 @@ Window {
     }
     // the inward curves on either side, where the island flows into the edge of the screen:
     // they grow out of the pill as it reaches the edge and shrink back as it comes down
-    readonly property color earColor: style === "glass" ? Qt.rgba(0, 0, 0, 0.62) : "#0b0b0c"
     readonly property real earSize: ear * clamp(dock)
     Shape {
         x: pill.x - island.earSize
@@ -580,7 +498,7 @@ Window {
         visible: island.earSize > 0.5
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            fillColor: island.earColor
+            fillColor: pill.color
             strokeColor: "transparent"
             startX: 0; startY: 0
             PathLine { x: island.earSize; y: 0 }
@@ -596,7 +514,7 @@ Window {
         visible: island.earSize > 0.5
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            fillColor: island.earColor
+            fillColor: pill.color
             strokeColor: "transparent"
             startX: island.earSize; startY: 0
             PathLine { x: 0; y: 0 }

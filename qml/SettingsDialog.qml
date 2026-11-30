@@ -65,7 +65,7 @@ Popup {
         { group: "Interface", key: "miniplayer", icon: "mini-player", title: "Mini player & tray",
           desc: "The small player while Senada is minimized, and the icon next to the clock.",
           words: ["Mini player", "Dynamic island", "Minimize", "Mini player style", "Classic", "Sound wave",
-                  "Running lyrics", "Cover glass", "Vinyl notch", "Tuck into the top edge", "Notch",
+                  "Vinyl notch", "Tuck into the top edge", "Notch",
                   "System tray", "Tray", "Icon in the system tray", "Keep playing when closed"] },
         { group: "Integrations", key: "discord", icon: "presence", title: "Discord",
           desc: "Show what you are listening to on your Discord profile.",
@@ -1222,8 +1222,6 @@ Popup {
                 label: I18n.t("Mini player style")
                 hint: ({
                     "wave": I18n.t("Sound bars in the song's colour move with the music (live with cava, otherwise to a steady rhythm)."),
-                    "lyrics": I18n.t("The sung line slides in under the title; a thin line along the bottom shows how far the song is."),
-                    "glass": I18n.t("The album cover, blurred, behind the island and lit with the song's colour."),
                     "notch": I18n.t("Always tucked into the top edge: the cover, the sung line and a spinning record, with sound bars under it. Point at it to open the controls and the lyrics.")
                 })[session.islandStyle] || I18n.t("A black island with the time and play / pause in a ring that fills up as the song plays.")
                 RowLayout {
@@ -1231,8 +1229,6 @@ Popup {
                     spacing: 14
                     IslandStyleCard { islandStyle: "classic"; label: I18n.t("Classic") }
                     IslandStyleCard { islandStyle: "wave"; label: I18n.t("Sound wave") }
-                    IslandStyleCard { islandStyle: "lyrics"; label: I18n.t("Running lyrics") }
-                    IslandStyleCard { islandStyle: "glass"; label: I18n.t("Cover glass") }
                     IslandStyleCard { islandStyle: "notch"; label: I18n.t("Vinyl notch") }
                 }
             }

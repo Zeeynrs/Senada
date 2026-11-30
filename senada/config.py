@@ -59,6 +59,9 @@ LASTFM_API_SECRET = (os.environ.get("SENADA_LASTFM_API_SECRET") or _build_key("L
 # never written to a backup file (see Settings.snapshot)
 PRIVATE_SETTINGS = ("scrobble_session", "remote_key", "remote_guest_key")
 
+# mini player styles (qml/MiniPlayer.qml); the first is the default
+ISLAND_STYLES = ("classic", "wave", "notch")
+
 AUDIO_FORMATS = {
     "best": "bestaudio[ext=m4a]/bestaudio/best",
     "auto": "bestaudio[ext=m4a]/bestaudio/best",
@@ -69,6 +72,10 @@ AUDIO_FORMATS = {
 
 def format_for_quality(quality: str) -> str:
     return AUDIO_FORMATS.get(str(quality or "best").lower(), AUDIO_FORMATS["best"])
+
+
+def normalize_island_style(style: str) -> str:
+    return style if style in ISLAND_STYLES else ISLAND_STYLES[0]
 
 
 DEFAULTS = {
@@ -85,7 +92,7 @@ DEFAULTS = {
     "immersive_style": "visualizer",  # full view: "visualizer", "vinyl", "poster", "cinema" (see session.py)
     "seek_style": "line",  # seek bars: "line", "wave", "bars", "dots" (see qml/SeekTrack.qml)
     "mini_player": True,  # small player at the top of the screen while the window is minimized
-    "island_style": "classic",  # its look: "classic", "wave", "lyrics", "glass", "notch" (see session.py)
+    "island_style": ISLAND_STYLES[0],
     "player_bar": "docked",  # "docked" along the bottom, or "floating" (a rounded card above it)
     "island_dock": 10,  # seconds before it tucks into the top edge of the screen (5 - 15), 0: never
     "audio_quality": "best",  # 'best', 'high', 'medium'
@@ -144,6 +151,7 @@ class Settings:
         saved = read_json(SETTINGS_FILE)
         saved.pop("client_id", None)  # left over from the Spotify login era
         self._data = {**DEFAULTS, **saved}
+        self._data["island_style"] = normalize_island_style(self._data["island_style"])
 
     def __getitem__(self, key):
         return self._data.get(key, DEFAULTS.get(key))
@@ -158,6 +166,7 @@ class Settings:
     def restore(self, data: dict):
         """Take the settings of a backup; the app reads most of them at start, so it restarts after."""
         self._data = {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}}
+        self._data["island_style"] = normalize_island_style(self._data["island_style"])
         write_private(SETTINGS_FILE, self._data)
 
     def __setitem__(self, key, value):

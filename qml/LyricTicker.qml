@@ -1,8 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 
-// The sung line in the mini player (MiniPlayer.qml, IslandNotch.qml): when it changes, the old
-// line slides up and away and the new one comes in from below.
+// In IslandNotch.qml the old sung line slides up and the new one comes in from below.
 Item {
     id: tk
     property string text
