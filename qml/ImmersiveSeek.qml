@@ -11,7 +11,18 @@ RowLayout {
     readonly property real durationMs: Math.max(1, seekRow.s.durationMs || 0)
     readonly property real currentMs: seekMouse.pressed ? seekMouse.dragMs : (player ? player.position : 0)
     readonly property real progress: Math.max(0, Math.min(1, currentMs / durationMs))
+    readonly property color partColor: Theme.songHasColor ? Theme.accent : "#ffffff"
 
+    // favorite parts mode: a small mark, click to play whole songs again
+    IconButton {
+        visible: !!player && player.partMode === "medley"
+        iconName: "part"
+        size: 14
+        implicitWidth: 24
+        tint: seekRow.partColor
+        tip: I18n.t("Playing only the favorite parts. Click to play whole songs.")
+        onClicked: player.stopFavoriteParts()
+    }
     Label {
         text: Theme.fmt(seekRow.currentMs)
         color: Qt.rgba(1, 1, 1, 0.72)
@@ -37,6 +48,10 @@ RowLayout {
             engaged: seekTrack.engaged
             playing: !!seekRow.s.isPlaying
             seed: seekRow.s.uri || ""
+            parts: player ? (player.favoriteParts || []) : []
+            span: seekRow.s.durationMs || 0
+            currentPart: player && player.partIndex !== undefined ? player.partIndex : -1
+            partColor: seekRow.partColor
         }
 
         MouseArea {

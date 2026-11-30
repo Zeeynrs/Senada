@@ -1,4 +1,5 @@
-"""Local library kept on disk: liked songs, own playlists, saved albums/playlists, history.
+"""Local library kept on disk: liked songs, own playlists, saved albums/playlists, history
+and the favorite parts of songs.
 
 Everything lives in ~/.config/senada/library.json, so Senada needs no account.
 Thread-safe: worker threads and the UI thread both read and write it.
@@ -9,6 +10,7 @@ import threading
 import time
 import uuid
 
+from . import parts as favorite_parts
 from .config import LIBRARY_FILE, read_json, write_private
 from .i18n import tr
 
@@ -38,6 +40,7 @@ class LocalStore:
             "saved": data.get("saved") or [],
             "history": data.get("history") or [],
             "searchHistory": data.get("searchHistory") or [],
+            "parts": favorite_parts.clean_all(data.get("parts")),  # uri -> [{startMs, endMs}]
         }
 
     def _save(self):
@@ -55,6 +58,7 @@ class LocalStore:
         with self._lock:
             self._data = {k: copy.deepcopy(data.get(k) or [])
                           for k in ("liked", "playlists", "saved", "history", "searchHistory")}
+            self._data["parts"] = favorite_parts.clean_all(data.get("parts"))
             self._save()
 
     # ---- liked songs -----------------------------------------------------
@@ -82,6 +86,34 @@ class LocalStore:
                 self._data["liked"] = [t for t in self._data["liked"] if t["uri"] != uri]
             self._save()
             return True
+
+    # ---- favorite parts (see parts.py) ------------------------------------------
+
+    def parts(self, uri: str) -> list[dict]:
+        """The song's favorite parts, in order ([] for none)."""
+        with self._lock:
+            return copy.deepcopy(self._data["parts"].get(uri) or [])
+
+    def set_parts(self, uri: str, items: list[dict]) -> bool:
+        """Keep `items` as the song's parts (cleaned; none: forgotten). True when something changed."""
+        if not uri:
+            return False
+        found = favorite_parts.clean(items)
+        with self._lock:
+            if found == (self._data["parts"].get(uri) or []):
+                return False
+            if found:
+                self._data["parts"][uri] = found
+            else:
+                self._data["parts"].pop(uri, None)
+            self._save()
+            return True
+
+    def count_with_parts(self, uris) -> int:
+        """How many of these songs have favorite parts."""
+        with self._lock:
+            have = self._data["parts"]
+            return sum(1 for u in set(uris or []) if u in have)
 
     # ---- own playlists -----------------------------------------------------
 

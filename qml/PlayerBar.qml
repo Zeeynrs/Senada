@@ -281,6 +281,15 @@ Rectangle {
                     y: seek.topPadding
                     width: seek.availableWidth
                     height: seek.availableHeight
+                    PartMarks {  // the song's favorite parts, under the plain line
+                        visible: seek.plain
+                        anchors.fill: parent
+                        parts: player.favoriteParts
+                        span: bar.s.durationMs || 0
+                        current: player.partIndex
+                        color: Theme.accented ? Theme.primary : Theme.songHasColor ? Theme.accent : Theme.text
+                        bandHeight: seek.hovered || seek.pressed ? 12 : 10
+                    }
                     Rectangle {
                         visible: seek.plain
                         y: (parent.height - height) / 2
@@ -306,6 +315,9 @@ Rectangle {
                         engaged: seek.hovered || seek.pressed
                         playing: !!bar.s.isPlaying
                         seed: bar.s.uri || ""
+                        parts: player.favoriteParts
+                        span: bar.s.durationMs || 0
+                        currentPart: player.partIndex
                     }
                 }
                 handle: Rectangle {
@@ -328,10 +340,12 @@ Rectangle {
                     radius: 6
                     color: Theme.surface2
                     border.color: Theme.line
+                    readonly property real ms: f * (bar.s.durationMs || 0)
+                    readonly property bool inPart: (player.favoriteParts || []).some(p => p.startMs <= ms && ms < p.endMs)
                     Label {
                         id: hoverTime
                         anchors.centerIn: parent
-                        text: Theme.fmt(parent.f * (bar.s.durationMs || 0))
+                        text: Theme.fmt(parent.ms) + (parent.inPart ? "  ·  " + I18n.t("Favorite part") : "")
                         font.pixelSize: 11
                         font.features: { "tnum": 1 }
                     }
@@ -357,6 +371,15 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 8
 
+        // favorite parts mode is on: a small mark that turns it off
+        IconButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: player.partMode === "medley"
+            iconName: "part"; size: 18; tint: Theme.dim
+            active: true
+            tip: I18n.t("Playing only the favorite parts. Click to play whole songs.")
+            onClicked: player.stopFavoriteParts()
+        }
         Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
@@ -468,6 +491,12 @@ Rectangle {
                     onTriggered: Qt.callLater(() => eqPopup.open())
                 }
                 ToolMenuItem {
+                    glyph: "part"
+                    text: I18n.t("Favorite parts")
+                    enabled: bar.hasTrack
+                    onTriggered: Qt.callLater(() => partsPopup.open())
+                }
+                ToolMenuItem {
                     glyph: "devices"
                     text: I18n.t("Devices")
                     onTriggered: Qt.callLater(() => devices.open())
@@ -486,6 +515,12 @@ Rectangle {
             AudioQuickPopup {
                 id: eqPopup
                 objectName: "playerAudioPopup"
+                x: moreButton.width - width
+                y: -height - 12
+            }
+            FavoritePartsPopup {
+                id: partsPopup
+                objectName: "playerPartsPopup"
                 x: moreButton.width - width
                 y: -height - 12
             }

@@ -12,6 +12,7 @@ DevicesPopup 1.0 DevicesPopup.qml
 DownloadButton 1.0 DownloadButton.qml
 EqualizerLines 1.0 EqualizerLines.qml
 EqualizerView 1.0 EqualizerView.qml
+FavoritePartsPopup 1.0 FavoritePartsPopup.qml
 FullViewPreview 1.0 FullViewPreview.qml
 GlassBackdrop 1.0 GlassBackdrop.qml
 GlassSurface 1.0 GlassSurface.qml
@@ -44,6 +45,7 @@ NSlider 1.0 NSlider.qml
 NSwitch 1.0 NSwitch.qml
 NTextField 1.0 NTextField.qml
 PageHeader 1.0 PageHeader.qml
+PartMarks 1.0 PartMarks.qml
 PlayerBar 1.0 PlayerBar.qml
 PosterPlayer 1.0 PosterPlayer.qml
 RightPanel 1.0 RightPanel.qml

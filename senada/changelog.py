@@ -12,6 +12,9 @@ CHANGELOG = [
         "date": "",
         "en": {
             "new": [
+                "Favorite parts: mark the part of a song you love most, from its lyrics or with Mark start and Mark "
+                "end, and it glows on the seek bar. Play just that part, or only the favorite parts of a playlist, "
+                "an album or the queue, one after the other.",
                 "Search by lyrics: type a line you remember and pick Lyrics in Search. Senada finds the song, "
                 "shows the line and plays it from there. Lyrics already on your computer are searched first.",
                 "Import playlists and albums from Apple Music, Deezer, TIDAL and SoundCloud by link, like Spotify: "
@@ -26,6 +29,9 @@ CHANGELOG = [
         },
         "id": {
             "new": [
+                "Bagian favorit: tandai bagian lagu yang paling kamu suka, dari liriknya atau dengan Tandai awal dan "
+                "Tandai akhir, dan bagian itu menyala di bilah progres. Putar bagian itu saja, atau hanya bagian "
+                "favorit dari playlist, album, atau antrean, satu per satu.",
                 "Cari dari lirik: ketik baris yang kamu ingat lalu pilih Lirik di Cari. Senada menemukan lagunya, "
                 "menampilkan barisnya, dan memutarnya dari situ. Lirik yang sudah ada di komputermu dicari lebih dulu.",
                 "Impor playlist dan album dari Apple Music, Deezer, TIDAL, dan SoundCloud lewat link, seperti Spotify: "

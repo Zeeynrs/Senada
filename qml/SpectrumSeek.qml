@@ -198,16 +198,35 @@ Item {
             engaged: seekMouse.containsMouse || seekMouse.pressed
             playing: ss.playing
             seed: ss.s.uri || ""
+            parts: player ? (player.favoriteParts || []) : []
+            span: ss.s.durationMs || 0
+            currentPart: player && player.partIndex !== undefined ? player.partIndex : -1
+            partColor: Theme.songHasColor ? Theme.accent : "#ffffff"
         }
     }
 
     Label {
+        id: elapsedLabel
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         text: Theme.fmt(ss.currentMs)
         color: Qt.rgba(1, 1, 1, 0.72)
         font.pixelSize: 12
         font.features: { "tnum": 1 }
+    }
+    // favorite parts mode: a small mark, click to play whole songs again
+    IconButton {
+        z: 1  // above the seek area
+        anchors.left: elapsedLabel.right
+        anchors.leftMargin: 4
+        anchors.verticalCenter: elapsedLabel.verticalCenter
+        visible: !!player && player.partMode === "medley"
+        iconName: "part"
+        size: 13
+        implicitWidth: 22
+        tint: Theme.songHasColor ? Theme.accent : "#ffffff"
+        tip: I18n.t("Playing only the favorite parts. Click to play whole songs.")
+        onClicked: player.stopFavoriteParts()
     }
     Label {
         anchors.right: parent.right

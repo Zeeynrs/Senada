@@ -46,6 +46,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 - **Search by lyrics**: only remember a line? Type it in *Search* and pick **Lyrics** (Senada also offers it when what you type looks like a line, for example in quotes). Each song found shows the line with your words picked out, and plays from just before it. Lyrics already on your computer are searched first.
 - **Radio**: right-click a song → *Play radio from this song*.
 - **Reorder the queue**: drag a song in *Up next* up or down to where you want it.
+- **Favorite parts**: mark the part of a song you love most (a chorus, a drop, a solo), up to three per song. Pick its lines in the lyrics (the **share** button → *Save as favorite part*), or use **⋯** in the player bar → *Favorite parts* → *Mark start* and *Mark end* while it plays. They glow on the seek bar. Play just that part, once or on a loop, or play the favorite parts of a playlist, an album, your liked songs or the queue: a medley of only those parts, one after the other, crossfaded if the crossfade is on. Seek outside a part or pick another song and whole songs play again.
 - **Offline songs**: download a song, playlist or album and play it without internet, with its cover and lyrics (*right-click → Download for offline*).
 - The next song is prepared in advance, so songs change without a gap.
 - If a song will not play, Senada tries another upload of it, and otherwise moves on: the queue never gets stuck.
@@ -377,6 +378,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 - **Cari dari lirik**: cuma ingat satu baris? Ketik di *Cari* lalu pilih **Lirik** (Senada juga menawarkannya kalau yang kamu ketik terlihat seperti baris lagu, misalnya diberi tanda kutip). Setiap lagu yang ketemu menampilkan barisnya dengan kata-katamu ditandai, dan diputar dari sesaat sebelum baris itu. Lirik yang sudah ada di komputermu dicari lebih dulu.
 - **Radio**: klik kanan lagu → *Putar radio dari lagu ini*.
 - **Atur urutan antrean**: seret lagu di *Berikutnya* naik atau turun ke posisi yang kamu mau.
+- **Bagian favorit**: tandai bagian lagu yang paling kamu suka (reff, drop, atau solo), hingga tiga per lagu. Pilih barisnya di lirik (tombol **bagikan** → *Simpan sebagai bagian favorit*), atau pakai **⋯** di bilah pemutar → *Bagian favorit* → *Tandai awal* lalu *Tandai akhir* saat lagunya diputar. Bagian itu menyala di bilah progres. Putar bagian itu saja, sekali atau berulang, atau putar bagian favorit dari playlist, album, lagu yang disukai, atau antrean: medley yang hanya berisi bagian-bagian itu, satu per satu, dengan crossfade jika crossfade menyala. Geser ke luar bagian itu atau pilih lagu lain, dan lagu diputar utuh lagi.
 - **Lagu offline**: unduh lagu, playlist, atau album lalu putar tanpa internet, lengkap dengan sampul dan liriknya (*klik kanan → Unduh untuk offline*).
 - Lagu berikutnya disiapkan lebih dulu, jadi perpindahan lagu tanpa jeda.
 - Kalau sebuah lagu gagal diputar, Senada mencoba versi unggahan lain, atau melewatinya: antrean tidak pernah macet.

@@ -229,6 +229,7 @@ class AudioEngine(QObject):
         self._restarts = 0
         self._duration_ms = 0
         self._queued = ""    # url appended to mpv's playlist, played by mpv itself when the current file ends
+        self._queued_start = 0  # where the queued file starts (ms): a favorite part
         self._advanced = ""  # queued url mpv has already moved on to; the next play() of it is a no-op
         self._eq: list[float] | None = None  # equalizer band gains in dB (see effects.py), None: no equalizer
         self._karaoke = False    # the voice taken out (KARAOKE_GRAPH)
@@ -520,7 +521,16 @@ class AudioEngine(QObject):
         """Nothing loaded: stopped at the end of the queue, or before the first song."""
         return self._idle
 
-    def play(self, url: str):
+    @staticmethod
+    def _loadfile(url: str, flags: str, start_ms: int = 0):
+        """mpv's loadfile command. A start position goes along as an option of that file alone,
+        with named arguments: mpv 0.38 moved the options one place on in the plain form."""
+        if start_ms > 0:
+            return {"name": "loadfile", "url": url, "flags": flags, "options": {"start": f"{start_ms / 1000:.3f}"}}
+        return ["loadfile", url, flags]
+
+    def play(self, url: str, start_ms: int = 0):
+        """Play `url` now, from `start_ms` into it (0: from the beginning)."""
         if url and url == self._advanced:  # mpv moved on to this queued file by itself: it is playing
             self._advanced = ""
             if self._duration_ms:
@@ -529,23 +539,25 @@ class AudioEngine(QObject):
             return
         self._advanced = self._queued = ""  # "replace" drops the rest of mpv's playlist
         self._duration_ms = 0
-        self._last_pos_ms = 0
+        self._last_pos_ms = max(0, int(start_ms))
         if self._eq_stale:
             self._apply_filters()  # between songs a rebuilt filter is not heard
         # not the stream address itself: it is long and carries this network's IP address
         logger.info("play %s", "direct stream" if "googlevideo.com/" in url else url)
-        self._send_command(["loadfile", url, "replace"])
+        self._send_command(self._loadfile(url, "replace", int(start_ms)))
         self._send_command(["set_property", "pause", False])
 
-    def queue_next(self, url: str):
-        """Line up the file mpv plays by itself, gapless, when the current one ends ("" for none)."""
-        if url == self._queued:
+    def queue_next(self, url: str, start_ms: int = 0):
+        """Line up the file mpv plays by itself, gapless, when the current one ends ("" for none),
+        from `start_ms` into it."""
+        start_ms = max(0, int(start_ms)) if url else 0
+        if url == self._queued and start_ms == self._queued_start:
             return
         if self._queued:
             self._send_command(["playlist-clear"])  # keeps only the file that is playing
-        self._queued = url
+        self._queued, self._queued_start = url, start_ms
         if url:
-            self._send_command(["loadfile", url, "append"])
+            self._send_command(self._loadfile(url, "append", start_ms))
 
     def pause(self):
         self._send_command(["set_property", "pause", True])

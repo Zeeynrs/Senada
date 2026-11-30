@@ -144,6 +144,7 @@ def main():
     images.cleared.connect(on_cache_cleared)
     backup.toast.connect(session.toast)
     backup.restored.connect(library.reload)
+    backup.restored.connect(player.reload_parts)  # favorite parts come with the library
     backup.restartRequested.connect(request_restart)  # restored settings apply from the next start
     updater.quitRequested.connect(session.quit)
     media_controls = None

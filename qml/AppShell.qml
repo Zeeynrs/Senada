@@ -112,6 +112,7 @@ Item {
         target: Nav
         function onMatchPicker(track) { matchPicker.openFor(track) }
         function onShareLyrics(index) { shareLyricsDialog.openAt(index) }
+        function onLyricsPart() { shareLyricsDialog.openForPart() }
         function onImmersive(on) { shell.immersive = on }
     }
     MatchPicker { id: matchPicker }

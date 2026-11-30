@@ -5,6 +5,7 @@ import QtQuick
 //   wave   the played part ripples like a wave while the song plays, flat when paused
 //   bars   a waveform of bars, the played ones filled; each song gets its own shape
 //   dots   a dotted line with a bigger dot where the song is
+// Under every style, the song's favorite parts show as soft bands (PartMarks).
 // Only draws: the slider or mouse area around it does the seeking.
 Item {
     id: t
@@ -16,8 +17,24 @@ Item {
     property bool engaged: false     // under the mouse or being dragged
     property bool playing: false
     property string seed: ""         // the song, so its waveform keeps the same shape
+    property var parts: []           // favorite parts of the song: [{startMs, endMs}]
+    property real span: 0            // the song's length in ms, to place them
+    property int currentPart: -1     // the part playing
+    property color partColor: Theme.accented ? Theme.primary : Theme.songHasColor ? Theme.accent : fill
     readonly property real px: Math.max(0, Math.min(1, progress)) * width
     implicitHeight: 20
+
+    PartMarks {
+        anchors.fill: parent
+        parts: t.parts
+        span: t.span
+        current: t.currentPart
+        color: t.partColor
+        readonly property bool thin: t.trackStyle !== "bars" && t.trackStyle !== "dots"
+        bandHeight: thin ? (t.engaged ? 12 : 10) : t.height
+        bandRadius: thin ? -1 : 6
+        strength: t.trackStyle === "bars" ? 0.75 : 1
+    }
 
     // ---- line ------------------------------------------------------------------------------
     Item {

@@ -351,6 +351,17 @@ Rectangle {
                         checked: player ? player.autoplay : false
                         onToggled: if (player) player.setAutoplay(checked)
                     }
+                    IconButton {  // favorite parts mode for the queue (on: click for whole songs again)
+                        readonly property bool on: player.partMode === "medley"
+                        visible: on || (player.partsRevision, player.countWithParts(
+                            [rp.s.uri || ""].concat(player.queue.map(t => t.uri || "")))) > 0
+                        iconName: "part"
+                        size: 15
+                        active: on
+                        tip: on ? I18n.t("Playing only the favorite parts. Click to play whole songs.")
+                                : I18n.t("Play only the favorite parts")
+                        onClicked: on ? player.stopFavoriteParts() : player.playQueueParts()
+                    }
                     IconButton {
                         visible: q.count > 0
                         iconName: "queue-add"

@@ -10,9 +10,9 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
 
-from . import imports, net, ytmusic
+from . import imports, net, parts, ytmusic
 from .config import IS_WINDOWS, PLAYBACK_FILE, read_json, write_private
-from .i18n import tr
+from .i18n import tr, trn
 from .lru import BoundedCache
 from .engine import AudioEngine
 from .resolver import AudioResolver
@@ -26,6 +26,10 @@ BACKGROUND_POSITION_MS = 250  # position updates while Senada is not in view (4 
 MAX_FAIL_STREAK = 3  # songs in a row that would not play before playback stops instead of skipping on
 WINDOWS_AUDIO_IDLE_SECONDS = 300
 TRACK_CACHE_LIMIT = 2000  # tracks remembered from the pages shown (about a few MB)
+PART_ARM_BEFORE_MS = 1500  # a part counts as reached once the position is this close to its start…
+PART_ARM_AFTER_MS = 5000   # …or this far into it (other positions belong to the song before)
+PART_END_SLACK_MS = 150    # a part is over this close to its end (the position comes in steps)
+PART_RESTART_MS = 4000     # "previous" this far into a part starts the part again
 
 
 def download(url: str) -> bytes:
@@ -72,6 +76,9 @@ class Player(QObject):
     historyChanged = Signal()
     trackMatched = Signal(str, "QVariantMap")  # uri, {imageSmall, image, imageLarge, matchScore}
     autoplayChanged = Signal()
+    partsChanged = Signal()     # the favorite parts of the song playing (another song, or edited)
+    partsEdited = Signal()      # some song's favorite parts were added or removed
+    partModeChanged = Signal()  # a part started or ended, favorite parts mode, loop, the start mark
 
     def __init__(self, worker, engine: AudioEngine, resolver: AudioResolver, settings, store, catalog,
                  downloads=None, parent=None):
@@ -120,6 +127,16 @@ class Player(QObject):
         self._autoplay_advance_token = -1  # play token waiting on autoplay tracks to advance immediately
         self._restored_pending = False  # restored from previous session: play starts the track at saved position
         self._seek_on_start = None  # (play_token, position_ms) applied once playback begins
+        # favorite parts (parts.py): "part" plays one part of the song, after which it goes on;
+        # "medley" plays only the parts of the songs in the queue, each one in turn
+        self._part_mode = ""
+        self._part_index = -1  # the part of the song playing that is being played (-1: none)
+        self._part_loop = False
+        self._part_armed = False  # the position has reached the part: its end can come
+        self._part_mark = -1  # "Mark start" pressed at this position of the song playing (-1: not)
+        self._parts_now = []  # the parts of the song playing
+        self._parts_rev = 0
+        self._start_ms = 0  # where the song playing was started (its first part in the medley)
         self._sleep = SleepTimer(engine, lambda: self._state.get("volume", 80),
                                  lambda: bool(self._state.get("isPlaying")), self)
         self._sleep.changed.connect(self._prefetch_next)  # "after this song" takes the queued song back out
@@ -181,6 +198,35 @@ class Player(QObject):
     def sleep(self):
         return self._sleep
 
+    @Property("QVariantList", notify=partsChanged)
+    def favoriteParts(self):
+        """The favorite parts of the song playing: [{startMs, endMs}]."""
+        return self._parts_now
+
+    @Property(int, notify=partsEdited)
+    def partsRevision(self):
+        """Bumps whenever any song's favorite parts change (for hasParts / countWithParts)."""
+        return self._parts_rev
+
+    @Property(str, notify=partModeChanged)
+    def partMode(self):
+        """"" (whole songs), "part" (one part of the song, then on as usual) or "medley"
+        (favorite parts mode: only the parts of the songs in the queue)."""
+        return self._part_mode
+
+    @Property(int, notify=partModeChanged)
+    def partIndex(self):
+        return self._part_index
+
+    @Property(bool, notify=partModeChanged)
+    def partLoop(self):
+        return self._part_loop
+
+    @Property(int, notify=partModeChanged)
+    def partMark(self):
+        """Where "Mark start" was pressed in the song playing (-1: not pressed)."""
+        return self._part_mark
+
     def _setting(self, key: str, default=None):
         try:
             return self.settings[key]
@@ -212,6 +258,8 @@ class Player(QObject):
             self._last_audio_activity = time.time()
         self._position = pos_ms
         self.positionChanged.emit()
+        if self._watch_part(pos_ms):
+            return  # a part ended: the position moved on, or another song started
         self._prefetch_next()  # cheap once the next track is ready
 
     def _on_engine_duration(self, dur_ms: int):
@@ -264,7 +312,7 @@ class Player(QObject):
         self._fallback_token = self._play_token
         if token == self._play_token and video_id:  # else the pending lookup starts it as a fallback
             self.streams.forget(video_id)
-            self.engine.play(watch_url(video_id))
+            self._engine_play(watch_url(video_id))
 
     def _next_track(self) -> dict | None:
         """The track that plays by itself when the current one ends."""
@@ -322,7 +370,7 @@ class Player(QObject):
             self._apply_match(track, info)
             self._started = (token, info["v"])
             self._fallback_token = token  # a failure from here on ends in _give_up
-            self.engine.play(url)
+            self._engine_play(url)
 
         def failed(e):
             self._give_up(track, token, "blocked" if is_blocked(e) else "unplayable")
@@ -356,6 +404,7 @@ class Player(QObject):
 
     def _should_autoplay(self) -> bool:
         return (self.autoplay
+                and self._part_mode != "medley"  # the medley ends with its last song
                 and bool(self._queue)
                 and 0 <= self._queue_index == len(self._queue) - 1
                 and self._state.get("repeat", "off") == "off"
@@ -448,12 +497,12 @@ class Player(QObject):
             return
         local = self._local_file(uri)
         if local:
-            self.engine.queue_next(local)
+            self._queue_next(local, track)
             return
         video_id = (self.resolver.cached(uri) or {}).get("v") or (uri.split(":", 2)[2] if uri.startswith("yt:track:") else "")
         url = self.streams.cached(video_id) if video_id else None
         if url:
-            self.engine.queue_next(url)
+            self._queue_next(url, track)
         elif uri != self._prefetched:  # only one lookup per track
             self._prefetched = uri
             self.engine.queue_next("")
@@ -522,12 +571,13 @@ class Player(QObject):
             self._play_index(self._queue_index + 1)
         elif self._state.get("repeat") == "context":
             self._play_index(0)
-        elif self.autoplay:
+        elif self.autoplay and self._part_mode != "medley":
             self._fetch_autoplay(advance=True)
         else:
             self.engine.stop()
             self._state["isPlaying"] = False
             self.stateChanged.emit()
+            self._set_part_mode("")  # the medley is over
 
     @Slot(int)
     def skip(self, count):
@@ -537,10 +587,15 @@ class Player(QObject):
 
     @Slot()
     def previous(self):
-        if self._position > 4000:
+        part = self._current_part()
+        if part and self._position > part["startMs"] + PART_RESTART_MS:
+            self._jump_to_part(self._part_index)
+        elif not part and self._position > 4000:
             self.seek(0)
         elif self._queue_index > 0:
             self._play_index(self._queue_index - 1)
+        elif part:
+            self._jump_to_part(self._part_index)
         else:
             self.seek(0)
 
@@ -548,6 +603,7 @@ class Player(QObject):
     def seek(self, ms):
         self._position = max(0, int(ms))
         self.positionChanged.emit()
+        self._seeked_in_part(self._position)
         if not self._restored_pending:
             self.engine.seek(self._position)
 
@@ -600,7 +656,9 @@ class Player(QObject):
 
     # ---- play contexts & queues -----------------------------------------
 
-    def _play_index(self, index: int, start_position_ms: int = 0, *, resume_current: bool = False):
+    def _play_index(self, index: int, start_position_ms: int = 0, *, resume_current: bool = False, part: int = -1):
+        """Play the queue's song at `index`: from `start_position_ms` (a resumed session), or
+        from its favorite part `part` (its first one in favorite parts mode)."""
         if index < 0 or index >= len(self._queue):
             return
         if self._needs_audio_reset():
@@ -617,9 +675,10 @@ class Player(QObject):
         self._autoplay_advance_token = -1
         self._queue_index = index
         track = self._queue[index]
-        self._position = max(0, int(start_position_ms))
+        self._start_ms = self._start_part(track, part, int(start_position_ms), same=resume_current)
+        self._position = max(0, int(start_position_ms)) or self._start_ms
         self._play_token += 1
-        self._seek_on_start = (self._play_token, self._position) if self._position > 0 else None
+        self._seek_on_start = (self._play_token, self._position) if start_position_ms > 0 else None
         token = self._play_token
         self._state = {
             **self._state,
@@ -641,7 +700,7 @@ class Player(QObject):
         if local:
             video_id = self.downloads.video_id_for(track["uri"]) if self.downloads is not None else ""
             self._started = (token, video_id)  # a music file of your own has none
-            self.engine.play(local)
+            self._engine_play(local)
             return
 
         # Resolve stream URL and play (imported tracks are matched to a YouTube Music upload first)
@@ -664,7 +723,7 @@ class Player(QObject):
                 if not url or self._fallback_token == token:
                     self.streams.forget(info["v"])
                     url = watch_url(info["v"])  # slower: mpv's yt-dlp hook looks the stream up
-                self.engine.play(url)
+                self._engine_play(url)
             else:
                 if imports.is_imported(track.get("uri")):
                     self.trackMatched.emit(track["uri"], {"matchScore": 0})  # shows the "pick a version" mark
@@ -745,13 +804,15 @@ class Player(QObject):
                 self._track_cache[uri] = t
         return t
 
-    def _start_queue(self, tracks: list, index: int = 0, context_uri: str = "", original_tracks: list | None = None):
+    def _start_queue(self, tracks: list, index: int = 0, context_uri: str = "", original_tracks: list | None = None,
+                     medley: bool = False):
         if not tracks:
             self.worker.error.emit(tr("No songs that can be played"))
             return
         self._queue = list(tracks)
         self._unshuffled = list(original_tracks) if original_tracks is not None else None
         self._state["contextUri"] = context_uri
+        self._set_part_mode("medley" if medley else "")  # other songs picked: whole songs again
         self._play_index(min(max(0, index), len(self._queue) - 1))
 
     @Slot("QVariantList", int)
@@ -975,6 +1036,285 @@ class Player(QObject):
             self.likedChanged.emit(uri, liked)
             self.worker.error.emit(tr("Saved to Liked Songs") if liked else tr("Removed from Liked Songs"))
 
+    # ---- favorite parts (parts.py) ----------------------------------------------
+    # A part plays from its start (the engine starts the song there) until the position passes
+    # its end; then the song goes on ("part"), the part starts again (loop), or, in favorite parts
+    # mode ("medley"), the song's next part or the next song in the queue starts. A seek outside
+    # the parts, or other songs picked, means whole songs again.
+
+    def _parts_of(self, uri: str) -> list[dict]:
+        get = getattr(self.store, "parts", None)
+        return get(uri) if get is not None and uri else []
+
+    def _current_part(self) -> dict | None:
+        if 0 <= self._part_index < len(self._parts_now):
+            return self._parts_now[self._part_index]
+        return None
+
+    def _start_part(self, track: dict, part: int = -1, at: int = 0, same: bool = False) -> int:
+        """Which part of `track` plays as it starts: `part`, or its first one in favorite parts mode.
+        Returns where the song starts for it (0: at its beginning). `at`: the song starts there
+        instead (a resumed session); `same`: the song that was playing is started again."""
+        found = self._parts_of(track.get("uri", ""))
+        if not same:
+            self._part_loop = False
+            self._part_mark = -1
+            if self._part_mode == "part":  # one part played: it ends with its song
+                self._part_mode = ""
+        self._parts_now = found
+        if at > 0:
+            self._part_index = parts.index_at(found, at) if self._part_mode else -1
+        elif 0 <= part < len(found):
+            self._part_mode = self._part_mode or "part"
+            self._part_index = part
+        else:
+            self._part_index = 0 if self._part_mode == "medley" and found else -1
+        if self._part_index < 0 and self._part_mode == "part":
+            self._part_mode, self._part_loop = "", False
+        self._part_armed = at > 0 and self._part_index >= 0
+        self.partsChanged.emit()
+        self.partModeChanged.emit()
+        self._sync_engine_part()
+        return found[self._part_index]["startMs"] if self._part_index >= 0 and at <= 0 else 0
+
+    def _sync_engine_part(self):
+        """Tell the crossfade where the song playing ends: with its last part in favorite parts mode."""
+        set_part = getattr(self.engine, "set_part", None)
+        if set_part is None:
+            return
+        part = self._current_part()
+        if (part and self._part_mode == "medley" and not self._part_loop
+                and self._part_index == len(self._parts_now) - 1):
+            set_part(part["startMs"], part["endMs"])
+        else:
+            set_part(0, 0)
+
+    def _engine_play(self, url: str):
+        """Hand the song to the engine, from where it starts (its part, if one plays)."""
+        if self._start_ms > 0:
+            self.engine.play(url, self._start_ms)
+        else:
+            self.engine.play(url)
+
+    def _queue_next(self, url: str, track: dict):
+        """Line up the next song; in favorite parts mode from the start of its first part."""
+        found = self._parts_of(track.get("uri", "")) if self._part_mode == "medley" else []
+        if found and found[0]["startMs"] > 0:
+            self.engine.queue_next(url, found[0]["startMs"])
+        else:
+            self.engine.queue_next(url)
+
+    def _set_part_mode(self, mode: str):
+        if mode == self._part_mode and (mode or self._part_index < 0):
+            return
+        self._part_mode = mode
+        if not mode:
+            self._part_index = -1
+            self._part_loop = False
+        self.partModeChanged.emit()
+        self._sync_engine_part()
+
+    def _jump_to_part(self, index: int):
+        """Go to the start of the song's part `index` and play it from there."""
+        part = self._parts_now[index]
+        self._part_index = index
+        self._part_armed = False
+        self._position = part["startMs"]
+        self.positionChanged.emit()
+        self.engine.seek(part["startMs"])
+        self.partModeChanged.emit()
+        self._sync_engine_part()
+
+    def _watch_part(self, pos: int) -> bool:
+        """Every position update: has the part playing come to its end? True if it had."""
+        part = self._current_part()
+        if part is None or self._started[0] != self._play_token:
+            return False  # the song is still being looked up: the position is the previous song's
+        if not self._part_armed:
+            # until the position is at the part, it can still be the one before the song (or the jump) began
+            start = part["startMs"]
+            self._part_armed = start - PART_ARM_BEFORE_MS <= pos <= min(part["endMs"], start + PART_ARM_AFTER_MS)
+            return False
+        if pos < part["endMs"] - PART_END_SLACK_MS:
+            return False
+        self._part_over()
+        return True
+
+    def _part_over(self):
+        """The part playing came to its end: again (loop), on with the song, its next part, or the next song."""
+        index = self._part_index
+        if self._part_loop:
+            self._jump_to_part(index)
+        elif self._part_mode != "medley":
+            self._set_part_mode("")  # one part played: the song goes on as usual
+        elif index + 1 < len(self._parts_now):
+            self._jump_to_part(index + 1)
+        else:
+            self._part_index, self._part_armed = -1, False  # nothing to watch while the next song starts
+            self.partModeChanged.emit()
+            if self._sleep.stops_after_track:
+                self.engine.stop()  # as mpv does at the end of a song with nothing queued
+            self._on_track_ended()  # the song's last part counts as its end: on to the next one
+
+    def _seeked_in_part(self, pos: int):
+        """The user moved the position: inside a part of the song that part plays on; outside
+        them, whole songs again."""
+        if not self._part_mode or not self._parts_now:
+            return
+        index = parts.index_at(self._parts_now, pos)
+        if index >= 0:
+            self._part_index, self._part_armed = index, True
+            self.partModeChanged.emit()
+            self._sync_engine_part()
+            return
+        medley = self._part_mode == "medley"
+        self._set_part_mode("")
+        self._prefetch_next()  # the next song starts at its beginning again
+        if medley:
+            self.worker.error.emit(tr("Favorite parts off: playing whole songs"))
+
+    def _save_parts(self, uri: str, found: list[dict], message: str) -> bool:
+        if not self.store.set_parts(uri, found):
+            return False
+        self.reload_parts(uri)
+        if message:
+            self.worker.error.emit(message)
+        return True
+
+    def reload_parts(self, uri: str | None = None):
+        """The favorite parts of `uri` changed (None: of any song, a backup was restored)."""
+        self._parts_rev += 1
+        current = self._state.get("uri") or ""
+        if current and uri in (None, current):
+            self._parts_now = self._parts_of(current)
+            if self._part_index >= 0:  # the part playing may have another place in the list now
+                self._part_index = parts.index_at(self._parts_now, self._position)
+                if self._part_index < 0 and self._part_mode == "part":
+                    self._part_mode, self._part_loop = "", False
+            self.partModeChanged.emit()
+            self._sync_engine_part()
+            self.partsChanged.emit()
+        self.partsEdited.emit()
+
+    @Slot(str, result=bool)
+    def hasParts(self, uri):
+        return bool(self._parts_of(uri or ""))
+
+    @Slot("QVariantList", result=int)
+    def countWithParts(self, uris):
+        """How many of these songs have favorite parts."""
+        count = getattr(self.store, "count_with_parts", None)
+        return count([u for u in uris or [] if isinstance(u, str)]) if count is not None else 0
+
+    @Slot(int, int)
+    def addPart(self, start_ms, end_ms):
+        """Keep `start_ms` to `end_ms` of the song playing as one of its favorite parts."""
+        uri = self._state.get("uri") or ""
+        if not uri:
+            return
+        found, status = parts.add(self._parts_of(uri), start_ms, end_ms, int(self._state.get("durationMs") or 0))
+        if status == "short":
+            self.worker.error.emit(tr("A favorite part is at least {n} seconds long", n=parts.MIN_PART_MS // 1000))
+        elif status == "full":
+            self.worker.error.emit(tr("A song keeps up to {n} favorite parts: remove one first", n=parts.MAX_PARTS))
+        elif not self._save_parts(uri, found, tr("Saved as a favorite part") if status == "added"
+                                  else tr("Joined with the favorite part next to it")):
+            self.worker.error.emit(tr("That is already a favorite part"))
+
+    @Slot("QVariantList", int, int, int)
+    def addPartFromLyrics(self, lines, first, last, offset_ms):
+        """The synced lyric lines `first` to `last` of the song playing as a favorite part."""
+        span = parts.from_lyrics([dict(l) for l in lines or [] if isinstance(l, dict)], first, last,
+                                 offset_ms, int(self._state.get("durationMs") or 0))
+        if span:
+            self.addPart(*span)
+
+    @Slot(int)
+    def removePart(self, index):
+        uri = self._state.get("uri") or ""
+        if uri and 0 <= index < len(self._parts_now):
+            self._save_parts(uri, parts.remove(self._parts_of(uri), index), tr("Favorite part removed"))
+
+    @Slot()
+    def markPartStart(self):
+        """The favorite part being marked by hand starts here (markPartEnd keeps it)."""
+        if self._state.get("hasTrack"):
+            self._part_mark = self._position
+            self.partModeChanged.emit()
+
+    @Slot()
+    def markPartEnd(self):
+        if self._part_mark < 0:
+            return
+        start, self._part_mark = self._part_mark, -1
+        self.partModeChanged.emit()
+        self.addPart(start, self._position)
+
+    @Slot()
+    def cancelPartMark(self):
+        if self._part_mark >= 0:
+            self._part_mark = -1
+            self.partModeChanged.emit()
+
+    @Slot(int)
+    def playPart(self, index):
+        """Play the part `index` of the song playing; after it the song goes on (or the part
+        starts again, with partLoop)."""
+        if not 0 <= index < len(self._parts_now) or not 0 <= self._queue_index < len(self._queue):
+            return
+        if self._restored_pending or self.engine.idle is True:  # nothing loaded to move in
+            self._play_index(self._queue_index, part=index)
+            return
+        if self._part_mode != "medley":
+            self._part_mode = "part"
+        self._jump_to_part(index)
+        if not self._state.get("isPlaying"):
+            self.engine.toggle()
+
+    @Slot(bool)
+    def setPartLoop(self, on):
+        """Play the part again and again (the part playing, or the one the position is in)."""
+        on = bool(on)
+        if on and self._current_part() is None:
+            index = parts.index_at(self._parts_now, self._position)
+            if index < 0:
+                if self._parts_now:
+                    self.playPart(0)
+                if self._current_part() is None:
+                    return
+            else:
+                self._part_mode = self._part_mode or "part"
+                self._part_index, self._part_armed = index, True
+        if on != self._part_loop:
+            self._part_loop = on
+            self.partModeChanged.emit()
+            self._sync_engine_part()
+
+    @Slot("QVariantList")
+    def playFavoriteParts(self, tracks):
+        """Favorite parts mode: of `tracks`, only the songs with favorite parts, each part in turn."""
+        chosen = [dict(t) for t in tracks or []
+                  if isinstance(t, dict) and t.get("playable") is not False and self._parts_of(t.get("uri") or "")]
+        if not chosen:
+            self.worker.error.emit(tr("No favorite parts here yet"))
+            return
+        self.cache_tracks(chosen)
+        self._start_queue(chosen, 0, medley=True)
+        if len(chosen) > 1:
+            self.worker.error.emit(trn("Favorite parts of {n} song", "Favorite parts of {n} songs", len(chosen)))
+
+    @Slot()
+    def playQueueParts(self):
+        """Favorite parts mode for the queue: the song playing and the ones up next."""
+        self.playFavoriteParts(self._queue[max(0, self._queue_index):])
+
+    @Slot()
+    def stopFavoriteParts(self):
+        """Whole songs again; the song playing goes on from where it is."""
+        if self._part_mode:
+            self._set_part_mode("")
+            self._prefetch_next()
+
     # ---- devices & queue --------------------------------------------------
 
     def _on_audio_devices(self, raw_devices: list):
@@ -1137,7 +1477,9 @@ class Player(QObject):
             pos = min(pos, dur)
         self._position = pos
         self._restored_pending = True
+        self._parts_now = self._parts_of(track.get("uri", ""))  # shown on the seek bar already
 
+        self.partsChanged.emit()
         self.stateChanged.emit()
         self.positionChanged.emit()
         self.trackChanged.emit()

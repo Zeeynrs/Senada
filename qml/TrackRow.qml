@@ -33,6 +33,7 @@ Item {
     readonly property bool current: track.uri !== undefined && player.state.uri === track.uri
     readonly property bool playing: current && player.state.isPlaying
     readonly property bool liked: (library.likedRevision, library.isLiked(track.uri || ""))
+    readonly property bool hasParts: (player.partsRevision, player.hasParts(track.uri || ""))  // favorite parts
     // 101 downloaded, 0-100 downloading, -1 waiting, -2 not downloaded
     readonly property int dl: (downloads.revision, downloads.progressRevision, downloads.stateOf(track.uri || ""))
     // imported from another service (senada/imports.py): played through its YouTube Music match
@@ -236,6 +237,16 @@ Item {
                         color: Theme.like
                     }
                     Badge { visible: !!row.track.explicit; text: "E" }
+                    Icon {  // has favorite parts
+                        visible: row.hasParts
+                        glyph: "part"
+                        size: 14
+                        color: Theme.accented ? Theme.primary : row.dimInk
+                        HoverHandler { id: partsHover }
+                        ToolTip.visible: partsHover.hovered
+                        ToolTip.text: I18n.t("Has favorite parts")
+                        ToolTip.delay: 300
+                    }
                     Rectangle {  // added from a friend's phone (Listen together)
                         visible: !!row.track.addedBy
                         width: addedByLabel.implicitWidth + 14
@@ -369,6 +380,12 @@ Item {
     NMenu {
         id: menu
         MenuItem { text: I18n.t("Play"); onTriggered: row.play() }
+        MenuItem {
+            visible: row.hasParts
+            height: visible ? implicitHeight : 0
+            text: I18n.t("Play its favorite parts")
+            onTriggered: player.playFavoriteParts([row.track])
+        }
         MenuItem { text: I18n.t("Play radio from this song"); onTriggered: player.playRadio(row.track.uri) }
         MenuItem { text: I18n.t("Play next"); onTriggered: player.playNext(row.track.uri) }
         MenuItem { text: I18n.t("Add to queue"); onTriggered: player.addToQueue(row.track.uri) }

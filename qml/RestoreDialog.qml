@@ -92,7 +92,9 @@ Popup {
             text: [I18n.n("{n} liked song", "{n} liked songs", rd.info.liked || 0),
                    I18n.n("{n} playlist", "{n} playlists", rd.info.playlists || 0),
                    I18n.n("{n} saved album or artist", "{n} saved albums and artists", rd.info.saved || 0),
-                   I18n.n("{n} song in history", "{n} songs in history", rd.info.history || 0)].join("  ·  ")
+                   I18n.n("{n} song in history", "{n} songs in history", rd.info.history || 0)]
+                  .concat(rd.info.parts ? [I18n.n("{n} song with favorite parts", "{n} songs with favorite parts", rd.info.parts)] : [])
+                  .join("  ·  ")
                   + (rd.info.created ? "\n" + I18n.t("Made on {date}", { date: rd.info.created }) : "")
             color: Theme.dim
             font.pixelSize: 13

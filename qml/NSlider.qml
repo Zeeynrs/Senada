@@ -9,6 +9,8 @@ Slider {
     property string trackStyle: "line"
     property string seed: ""        // the song, for the "bars" style
     property bool playing: false    // the "wave" style ripples while playing
+    property var parts: []          // favorite parts of the song, on a seek bar (from 0 to `to`)
+    property int currentPart: -1
     readonly property bool engaged: hovered || pressed
 
     implicitHeight: 20
@@ -29,6 +31,9 @@ Slider {
         engaged: c.engaged
         playing: c.playing
         seed: c.seed
+        parts: c.parts
+        span: c.to
+        currentPart: c.currentPart
     }
     // the knob is drawn by the track; this only gives the slider something to grab
     handle: Item {

@@ -162,6 +162,7 @@ Item {
             canDownload: !page.isOffline && page.kind !== "local" && !page.info.error && page.tracks.length > 0
             downloadedCount: page.downloadedCount
             trackCount: page.tracks.length
+            partCount: (player.partsRevision, player.countWithParts(page.tracks.map(t => t.uri || "")))
             saved: (library.savedRevision, library.isSaved(page.kind, page.itemId))
             canImport: page.isImported && (page.info.tracks || []).length > 0
             isLocal: page.isLocal
@@ -169,6 +170,7 @@ Item {
             canExport: !page.info.error && page.tracks.length > 0
             onPlayAll: page.playAll()
             onShuffleAll: page.shuffleAll()
+            onPlayParts: player.playFavoriteParts(page.showingGroups ? page.tracks : page.shown)
             onSaveToggled: library.toggleSaved(page.info)
             onImportRequested: library.importCollection(page.info)
             onDownloadAll: downloads.download(page.tracks)

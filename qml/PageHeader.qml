@@ -19,11 +19,13 @@ Item {
     property bool canDownload: false // songs can be kept for offline
     property int downloadedCount: 0
     property int trackCount: 0
+    property int partCount: 0        // songs here with favorite parts: they can play as a medley
     // the player is playing this collection right now (the pill becomes "Jeda")
     readonly property bool nowPlaying: !!player.state.contextUri
                                        && (player.state.contextUri === h.info.playUri || player.state.contextUri === h.info.uri)
     signal playAll()
     signal shuffleAll()
+    signal playParts()
     signal saveToggled()
     signal importRequested()
     signal downloadAll()
@@ -156,6 +158,12 @@ Item {
                     tip: I18n.t("Shuffle play")
                     enabled: !h.loading
                     onClicked: h.shuffleAll()
+                }
+                SquareButton {
+                    visible: h.partCount > 0 && !h.loading
+                    iconName: "part"
+                    tip: I18n.n("Play the favorite parts ({n} song)", "Play the favorite parts ({n} songs)", h.partCount)
+                    onClicked: h.playParts()
                 }
                 SquareButton {
                     visible: h.canSave && !h.loading

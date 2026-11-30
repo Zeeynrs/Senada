@@ -6,11 +6,15 @@ import QtQuick.Effects
 // "Share lyrics": pick a few lines of the song that is playing and turn them into a picture
 // (1080 × 1350, fits a feed post and a story) with the cover, the title and the artist,
 // to copy or save in Pictures/Senada. Opened with Nav.shareLyrics from the lyric views.
+// With `partMode` (Nav.lyricsPart) the lines picked, one after the other, are kept as a
+// favorite part of the song instead (senada/parts.py).
 Popup {
     id: dlg
     property var picked: []          // indexes into lyrics.lines, in order
     property string look: "cover"    // background of the card: "cover", "color", "dark"
     property string savedPath: ""
+    property bool partMode: false    // picking the lines of a favorite part
+    readonly property bool canKeepPart: lyrics.synced && picked.length > 0
     readonly property var lines: lyrics.status === "ready" ? lyrics.lines : []
     readonly property string cardText: picked.map(i => (lines[i] && lines[i].text) || "").join("\n")
     readonly property color tint: Theme.songHasColor ? Theme.accent : "#5b5f66"
@@ -26,10 +30,38 @@ Popup {
                 chosen.push(i)
         picked = chosen
         savedPath = ""
+        partMode = false
         open()
         list.positionViewAtIndex(Math.max(0, start), ListView.Center)
     }
+    // pick the lines of a favorite part, starting with the line being sung
+    function openForPart() {
+        const start = lyrics.synced ? Math.max(0, lyrics.current) : 0
+        picked = start < lines.length && (lines[start].text || "").trim() ? [start] : []
+        savedPath = ""
+        partMode = true
+        open()
+        list.positionViewAtIndex(start, ListView.Center)
+    }
+    // the lines from `a` to `b` that have words
+    function span(a, b) {
+        const out = []
+        for (let i = a; i <= b; i++)
+            if ((lines[i].text || "").trim())
+                out.push(i)
+        return out
+    }
     function toggle(i) {
+        if (partMode) {  // the lines of a part follow each other: a click moves an end of the run
+            const lo = picked.length ? picked[0] : i, hi = picked.length ? picked[picked.length - 1] : i
+            if (!picked.length) picked = [i]
+            else if (i < lo) picked = span(i, hi)
+            else if (i > hi) picked = span(lo, i)
+            else if (i === lo) picked = picked.slice(1)
+            else if (i === hi) picked = picked.slice(0, -1)
+            else picked = [i]
+            return
+        }
         const set = picked.slice()
         const at = set.indexOf(i)
         if (at >= 0) set.splice(at, 1)
@@ -41,6 +73,11 @@ Popup {
     }
     function grab(then) {
         card.grabToImage(result => then(result), Qt.size(card.width, card.height))
+    }
+    // from the first line picked to the end of the last one
+    function keepPart() {
+        player.addPartFromLyrics(lines, picked[0], picked[picked.length - 1], lyrics.offset)
+        close()
     }
 
     parent: Overlay.overlay
@@ -179,15 +216,24 @@ Popup {
                 Layout.fillWidth: true
                 Label {
                     Layout.fillWidth: true
-                    text: I18n.t("Share lyrics")
+                    text: dlg.partMode ? I18n.t("Save a favorite part") : I18n.t("Share lyrics")
+                    elide: Text.ElideRight
                     font.pixelSize: 20
                     font.weight: Font.Bold
+                }
+                IconButton {  // the lines picked for the picture are a favorite part too
+                    visible: !dlg.partMode && lyrics.synced
+                    enabled: dlg.canKeepPart
+                    iconName: "part"; size: 18
+                    tip: I18n.t("Save as favorite part")
+                    onClicked: dlg.keepPart()
                 }
                 IconButton { iconName: "close"; size: 18; tip: I18n.t("Close"); onClicked: dlg.close() }
             }
             Label {
                 Layout.fillWidth: true
-                text: I18n.t("Pick up to 8 lines for the picture.")
+                text: dlg.partMode ? I18n.t("Pick the lines of the part you love, from the first to the last.")
+                                   : I18n.t("Pick up to 8 lines for the picture.")
                 color: Theme.dim
                 font.pixelSize: 13
                 wrapMode: Text.WordWrap
@@ -227,6 +273,7 @@ Popup {
             }
             RowLayout {
                 Layout.fillWidth: true
+                visible: !dlg.partMode
                 spacing: 8
                 Label { text: I18n.t("Background"); color: Theme.dim; font.pixelSize: 13 }
                 Repeater {
@@ -240,8 +287,30 @@ Popup {
                     }
                 }
             }
+            RowLayout {  // favorite part: keep it
+                Layout.fillWidth: true
+                visible: dlg.partMode
+                spacing: 10
+                NButton {
+                    primary: true
+                    iconName: "part"
+                    text: I18n.t("Save as favorite part")
+                    enabled: dlg.canKeepPart
+                    onClicked: dlg.keepPart()
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: !lyrics.synced
+                    text: I18n.t("These lyrics have no timing, so they cannot mark a part.")
+                    color: Theme.dim
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+                Item { Layout.fillWidth: true; visible: lyrics.synced }
+            }
             RowLayout {
                 Layout.fillWidth: true
+                visible: !dlg.partMode
                 spacing: 10
                 NButton {
                     text: I18n.t("Copy image")

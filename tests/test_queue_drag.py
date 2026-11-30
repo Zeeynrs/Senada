@@ -39,6 +39,14 @@ class Player(QObject):
         self.queueChanged.emit()
     @Slot(int)
     def skip(self, n): self.skips.append(n)
+    @Property(int, constant=True)
+    def partsRevision(self): return 0
+    @Property(str, constant=True)
+    def partMode(self): return ""
+    @Slot(str, result=bool)
+    def hasParts(self, uri): return False
+    @Slot("QVariantList", result=int)
+    def countWithParts(self, uris): return 0
 
 class Library(QObject):
     changed = Signal()

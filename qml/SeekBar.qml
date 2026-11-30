@@ -8,6 +8,16 @@ RowLayout {
     readonly property var s: player.state
     spacing: 10
 
+    // favorite parts mode: a small mark, click to play whole songs again
+    IconButton {
+        visible: player.partMode === "medley"
+        iconName: "part"
+        size: 13
+        implicitWidth: 22
+        tint: Theme.songHasColor ? Theme.accent : palette.windowText
+        tip: I18n.t("Playing only the favorite parts. Click to play whole songs.")
+        onClicked: player.stopFavoriteParts()
+    }
     Label {
         text: Theme.fmt(seek.pressed ? seek.value : player.position)
         opacity: 0.65
@@ -25,6 +35,8 @@ RowLayout {
         trackStyle: session.seekStyle
         seed: sb.s.uri || ""
         playing: !!sb.s.isPlaying
+        parts: player.favoriteParts || []
+        currentPart: player.partIndex !== undefined ? player.partIndex : -1
         Binding on value {
             value: player.position
             when: !seek.pressed

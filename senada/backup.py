@@ -1,8 +1,8 @@
 """Back up the library (and the settings) to one file, and bring it back.
 
 A backup is a JSON file: liked songs, own playlists, saved albums / artists / playlists,
-history and the settings. Offline songs are not in it (the audio is large and can be
-downloaded again). Restoring either adds what is missing to the library ("merge": nothing
+history, the favorite parts of songs and the settings. Offline songs are not in it (the
+audio is large and can be downloaded again). Restoring either adds what is missing to the library ("merge": nothing
 is lost) or replaces it; the settings come back only when asked, after a restart.
 Before a restore, and once a week on its own, Senada keeps a copy of the library in
 <config>/backups (the last few), so a bad restore or a damaged file can be undone.
@@ -18,7 +18,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QStandardPaths, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from . import __version__
+from . import __version__, parts as favorite_parts
 from .config import CONFIG_DIR, write_private
 from .i18n import tr
 from .store import HISTORY_LIMIT
@@ -30,6 +30,7 @@ AUTO_DIR = CONFIG_DIR / "backups"
 AUTO_KEEP = 5                 # copies kept in AUTO_DIR
 AUTO_EVERY = 7 * 24 * 3600    # seconds between automatic copies
 LIBRARY_KEYS = ("liked", "playlists", "saved", "history")
+PARTS_KEY = "parts"  # {uri: [{startMs, endMs}]}; older backups have none
 
 
 class BackupError(ValueError):
@@ -40,6 +41,8 @@ def make_backup(library: dict, settings: dict | None) -> dict:
     out = {"app": "Senada", "kind": "backup", "format": FORMAT, "senadaVersion": __version__,
            "created": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
            "library": {k: copy.deepcopy(library.get(k) or []) for k in LIBRARY_KEYS}}
+    if library.get(PARTS_KEY):
+        out["library"][PARTS_KEY] = copy.deepcopy(library[PARTS_KEY])
     if settings is not None:
         out["settings"] = copy.deepcopy(settings)
     return out
@@ -71,6 +74,10 @@ def read_backup(path) -> dict:
         if not isinstance(items, list):
             raise BackupError(tr("This backup is damaged."))
         clean[k] = [i for i in items if isinstance(i, dict)]
+    if library.get(PARTS_KEY) is not None:
+        if not isinstance(library[PARTS_KEY], dict):
+            raise BackupError(tr("This backup is damaged."))
+        clean[PARTS_KEY] = favorite_parts.clean_all(library[PARTS_KEY])
     settings = data.get("settings")
     return {"created": data.get("created") or "", "senadaVersion": data.get("senadaVersion") or "",
             "library": clean, "settings": settings if isinstance(settings, dict) else None}
@@ -79,7 +86,8 @@ def read_backup(path) -> dict:
 def summary(backup: dict) -> dict:
     lib = backup["library"]
     return {"liked": len(lib["liked"]), "playlists": len(lib["playlists"]), "saved": len(lib["saved"]),
-            "history": len(lib["history"]), "hasSettings": backup["settings"] is not None,
+            "history": len(lib["history"]), "parts": len(lib.get(PARTS_KEY) or {}),
+            "hasSettings": backup["settings"] is not None,
             "created": backup["created"][:16].replace("T", " ")}
 
 
@@ -112,6 +120,12 @@ def merge_library(current: dict, incoming: dict) -> dict:
     out["history"] += [copy.deepcopy(t) for t in incoming["history"] if t.get("uri") and t["uri"] not in seen]
     out["history"].sort(key=lambda t: t.get("playedAt") or 0, reverse=True)
     out["history"] = out["history"][:HISTORY_LIMIT]
+
+    # a song's favorite parts come over only when it has none here
+    mine = out.setdefault(PARTS_KEY, {})
+    for uri, items in (incoming.get(PARTS_KEY) or {}).items():
+        if uri not in mine:
+            mine[uri] = copy.deepcopy(items)
     return out
 
 

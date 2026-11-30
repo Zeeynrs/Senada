@@ -9,6 +9,7 @@ QtObject {
     signal playlistDialog(string mode, string playlistId, string currentName, var tracks)
     signal matchPicker(var track)  // "Pilih versi lain…" for an imported track
     signal shareLyrics(int index)  // lyrics as a picture, from line `index` (-1: the sung line)
+    signal lyricsPart()            // pick lyric lines to keep as a favorite part of the song
     signal findArtist(string names)  // AppShell looks the artist up by name (library.findArtist)
 
     function go(kind, itemId) {
