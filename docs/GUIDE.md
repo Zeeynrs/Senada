@@ -43,6 +43,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 **🎵 Music**
 - Home, search, albums, artists and playlists from the **YouTube Music** catalog: new releases, trending, charts and community mixes.
 - **Import** public playlists and albums from **Spotify, Apple Music, Deezer, TIDAL and SoundCloud** (each song is matched on YouTube Music) and from **YouTube Music** (songs play right away).
+- **Search by lyrics**: only remember a line? Type it in *Search* and pick **Lyrics** (Senada also offers it when what you type looks like a line, for example in quotes). Each song found shows the line with your words picked out, and plays from just before it. Lyrics already on your computer are searched first.
 - **Radio**: right-click a song → *Play radio from this song*.
 - **Reorder the queue**: drag a song in *Up next* up or down to where you want it.
 - **Offline songs**: download a song, playlist or album and play it without internet, with its cover and lyrics (*right-click → Download for offline*).
@@ -217,6 +218,7 @@ Senada has no account and no server of its own, and it collects nothing. It only
 | :--- | :--- | :--- |
 | **YouTube Music** | Browsing, searching, playing | Your searches and the songs you play, like any visitor |
 | **Lyrics sources** (BetterLyrics, LRCLIB, KuGou, NetEase, YouTube Music) | A song starts | Which song it is: title, artist and length (YouTube Music: its video id) |
+| **LRCLIB, NetEase, YouTube Music** | Only when you search by lyrics (*Search → Lyrics*) | The words you typed, and the title, artist and length of the songs they may be from |
 | **Spotify** | Only when you import a Spotify link | The public playlist or album link |
 | **Apple Music, Deezer, TIDAL, SoundCloud** | Only when you import a link from that service | The public playlist or album link |
 | **Google Translate** | Only if you switch on translation with it | The text of the lyrics |
@@ -372,6 +374,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 **🎵 Musik**
 - Beranda, pencarian, album, artis, dan playlist dari katalog **YouTube Music**: rilis baru, trending, tangga lagu, dan mix komunitas.
 - **Impor** playlist dan album publik dari **Spotify, Apple Music, Deezer, TIDAL, dan SoundCloud** (setiap lagu dicocokkan di YouTube Music) dan dari **YouTube Music** (lagu langsung bisa diputar).
+- **Cari dari lirik**: cuma ingat satu baris? Ketik di *Cari* lalu pilih **Lirik** (Senada juga menawarkannya kalau yang kamu ketik terlihat seperti baris lagu, misalnya diberi tanda kutip). Setiap lagu yang ketemu menampilkan barisnya dengan kata-katamu ditandai, dan diputar dari sesaat sebelum baris itu. Lirik yang sudah ada di komputermu dicari lebih dulu.
 - **Radio**: klik kanan lagu → *Putar radio dari lagu ini*.
 - **Atur urutan antrean**: seret lagu di *Berikutnya* naik atau turun ke posisi yang kamu mau.
 - **Lagu offline**: unduh lagu, playlist, atau album lalu putar tanpa internet, lengkap dengan sampul dan liriknya (*klik kanan → Unduh untuk offline*).
@@ -546,6 +549,7 @@ Senada tidak punya akun maupun server sendiri, dan tidak mengumpulkan apa pun. S
 | :--- | :--- | :--- |
 | **YouTube Music** | Menjelajah, mencari, memutar | Pencarian dan lagu yang kamu putar, seperti pengunjung biasa |
 | **Sumber lirik** (BetterLyrics, LRCLIB, KuGou, NetEase, YouTube Music) | Saat lagu dimulai | Lagu apa itu: judul, artis, dan durasi (YouTube Music: id video-nya) |
+| **LRCLIB, NetEase, YouTube Music** | Hanya saat kamu mencari dari lirik (*Cari → Lirik*) | Kata-kata yang kamu ketik, serta judul, artis, dan durasi lagu yang mungkin cocok |
 | **Spotify** | Hanya saat kamu mengimpor link Spotify | Link playlist atau album publiknya |
 | **Apple Music, Deezer, TIDAL, SoundCloud** | Hanya saat kamu mengimpor link dari layanan itu | Link playlist atau album publiknya |
 | **Google Translate** | Hanya jika kamu menyalakan terjemahan dengannya | Teks liriknya |

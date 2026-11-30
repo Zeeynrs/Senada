@@ -51,6 +51,11 @@ class BoundedCache:
                 count += 1
             self._trim(max(self.limit, count))
 
+    def items(self) -> list:
+        """The (key, value) pairs, most recent first (a copy: reading them changes no order)."""
+        with self._lock:
+            return list(reversed(self._data.items()))
+
     def pop(self, key, default=None):
         with self._lock:
             return self._data.pop(key, default)

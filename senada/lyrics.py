@@ -702,6 +702,11 @@ class Lyrics(QObject):
         """The interface language changed: translations follow it."""
         self._decorate()
 
+    def recent(self) -> list[tuple[str, dict]]:
+        """(uri, lyrics) of the songs whose lyrics were found lately, newest first (Search →
+        Lyrics looks through them too)."""
+        return [(key[0], data) for key, data in self._cache.items()]
+
     def clear_cache(self):
         """Forget lyrics and translations found earlier (Settings → Clear cache); the lyrics shown
         now stay on screen."""

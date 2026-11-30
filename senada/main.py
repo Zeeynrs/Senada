@@ -26,6 +26,7 @@ from .stats import Stats
 from .effects import AudioEffects
 from .imagecache import ImageCache
 from .instance import Instance, ask_running_to_show
+from .lyric_search import LyricSearch
 from .lyrics import Lyrics
 from .player import Player
 from .session import Session
@@ -116,6 +117,8 @@ def main():
     session.changed.connect(player.applyAudioSettings)
     lyrics = Lyrics(player, worker, settings, downloads)
     lyrics.localfiles = localfiles
+    lyric_search = LyricSearch(worker, player, resolver, downloads, localfiles, lyrics, store)  # Search → Lyrics
+    lyric_search.toast.connect(session.toast)
     effects = AudioEffects(settings, audio_engine)
     discord = DiscordPresence(player, settings, effects)
     visualizer = Visualizer()
@@ -171,6 +174,7 @@ def main():
                       ("updater", updater), ("backup", backup), ("stats", stats), ("scrobbler", scrobbler),
                       ("localfiles", localfiles), ("remote", remote), ("images", images)):
         ctx.setContextProperty(name, obj)
+    ctx.setContextProperty("lyricSearch", lyric_search)
     engine.load(str(ROOT / "qml" / "Main.qml"))
     if not engine.rootObjects():
         sys.exit("Senada: the interface could not be loaded (see the QML messages above)")

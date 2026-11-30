@@ -12,6 +12,8 @@ CHANGELOG = [
         "date": "",
         "en": {
             "new": [
+                "Search by lyrics: type a line you remember and pick Lyrics in Search. Senada finds the song, "
+                "shows the line and plays it from there. Lyrics already on your computer are searched first.",
                 "Import playlists and albums from Apple Music, Deezer, TIDAL and SoundCloud by link, like Spotify: "
                 "each song is matched on YouTube Music. Their links also work in search.",
                 "Karaoke mode: the microphone under the lyrics takes the singer's voice out, so you can sing along.",
@@ -24,6 +26,8 @@ CHANGELOG = [
         },
         "id": {
             "new": [
+                "Cari dari lirik: ketik baris yang kamu ingat lalu pilih Lirik di Cari. Senada menemukan lagunya, "
+                "menampilkan barisnya, dan memutarnya dari situ. Lirik yang sudah ada di komputermu dicari lebih dulu.",
                 "Impor playlist dan album dari Apple Music, Deezer, TIDAL, dan SoundCloud lewat link, seperti Spotify: "
                 "setiap lagu dicocokkan di YouTube Music. Link-nya juga bisa dipakai di pencarian.",
                 "Mode karaoke: tombol mikrofon di bawah lirik menghilangkan suara penyanyi, jadi kamu bisa ikut bernyanyi.",

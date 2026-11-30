@@ -778,6 +778,16 @@ class Player(QObject):
 
         self.worker.run(fetch_tracks, on_done, lambda e: self.worker.error.emit(str(e)))
 
+    def play_from(self, track: dict, start_ms: int = 0):
+        """Play one song from `start_ms` on, as a new queue (Search → Lyrics: from the line found)."""
+        if not track or not track.get("uri"):
+            return
+        self.cache_tracks([track])
+        self._queue = [dict(track)]
+        self._unshuffled = None
+        self._state["contextUri"] = ""
+        self._play_index(0, start_position_ms=start_ms)
+
     @Slot(str, str)
     def playContext(self, context_uri, offset_uri=""):
         def fetch_context():

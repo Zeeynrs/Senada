@@ -9,7 +9,7 @@ Item {
     property var localHits: ({})
     property bool searching: false
     property string lastQuery: ""
-    property string filter: "all"  // all | tracks | albums | artists | playlists
+    property string filter: "all"  // all | tracks | albums | artists | playlists | lyrics
     readonly property var tracks: results.tracks || []
     readonly property var localTracks: results.localTracks || localHits.tracks || []
     readonly property var localPlaylists: results.localPlaylists || localHits.playlists || []
@@ -24,6 +24,11 @@ Item {
 
     readonly property var disc: library.discover
     readonly property bool typed: field.text.trim() !== ""
+    // a line of a song, by the look of it (in quotes, or long and naming no artist): offer to
+    // look for it in the lyrics (senada/lyric_search.py)
+    readonly property bool lyricLike: typed && filter !== "lyrics"
+                                      && lyricSearch.looksLikeLyric(field.text, page.results,
+                                                                    !page.searching && page.lastQuery === field.text.trim())
 
     function runSearch(q, saveHistory) {
         const clean = (q || "").trim()
@@ -33,7 +38,12 @@ Item {
         page.searching = true
         if (saveHistory) library.addSearchHistory(clean)
         library.search(clean)
+        if (page.filter === "lyrics") {
+            if (saveHistory) { lyricDebounce.stop(); lyricSearch.search(clean) }
+            else lyricDebounce.restart()  // each lyrics search asks several sites: wait for a pause in typing
+        }
     }
+    onFilterChanged: if (filter === "lyrics" && typed) { lyricDebounce.stop(); lyricSearch.search(field.text) }
 
     Component.onCompleted: { field.forceActiveFocus(); library.refreshDiscover(false) }
     onVisibleChanged: if (visible) library.refreshDiscover(false)
@@ -57,6 +67,11 @@ Item {
         id: debounce
         interval: 350
         onTriggered: page.runSearch(field.text, false)
+    }
+    Timer {
+        id: lyricDebounce
+        interval: 550  // after `debounce`: about 0.9 s without typing
+        onTriggered: if (page.filter === "lyrics" && page.typed) lyricSearch.search(page.lastQuery)
     }
 
     Flickable {
@@ -91,7 +106,7 @@ Item {
                     onTextChanged: {
                         suggestDebounce.restart()
                         debounce.restart()
-                        if (!text.trim()) { page.localHits = {}; page.results = {} }
+                        if (!text.trim()) { page.localHits = {}; page.results = {}; lyricDebounce.stop(); lyricSearch.clear() }
                     }
                     Keys.onReturnPressed: { debounce.stop(); suggestDebounce.stop(); page.runSearch(field.text, true) }
                     Keys.onEnterPressed: { debounce.stop(); suggestDebounce.stop(); page.runSearch(field.text, true) }
@@ -130,32 +145,53 @@ Item {
             // filters
             Row {
                 spacing: 8
-                visible: page.hasResults
+                visible: page.hasResults || (page.typed && (page.filter === "lyrics" || !page.searching))
                 Repeater {
                     model: [
                         { key: "all", label: I18n.t("All") },
                         { key: "tracks", label: I18n.t("Songs") },
                         { key: "albums", label: I18n.t("Albums") },
                         { key: "artists", label: I18n.t("Artists") },
-                        { key: "playlists", label: I18n.t("Playlists") }
+                        { key: "playlists", label: I18n.t("Playlists") },
+                        { key: "lyrics", label: I18n.t("Lyrics"), icon: "lyrics" }
                     ]
                     Chip {
                         text: modelData.label
+                        iconName: modelData.icon || ""
                         checked: page.filter === modelData.key
                         onClicked: page.filter = modelData.key
                     }
                 }
             }
 
+            // "is that a line of a song?": look for it in the lyrics
+            Chip {
+                visible: page.lyricLike
+                iconName: "lyrics"
+                readonly property string words: field.text.trim().replace(/^["“”„«‘’']+|["“”»‘’']+$/g, "").trim()
+                text: I18n.t("Search the lyrics for “{words}”",
+                             { words: words.length > 48 ? words.slice(0, 47) + "…" : words })
+                onClicked: page.filter = "lyrics"
+            }
+
             Label {
-                visible: page.typed && !page.hasResults && !page.searching
+                visible: page.typed && !page.hasResults && !page.searching && page.filter !== "lyrics"
                 text: I18n.t("No results.")
                 color: Theme.dim
                 font.pixelSize: 15
             }
 
+            // "Lirik": songs with the words typed in their lyrics
+            LyricResults {
+                width: parent.width
+                visible: page.typed && page.filter === "lyrics"
+                viewTop: flick.contentY - col.y - y
+                viewHeight: flick.height
+                onPlayed: library.addSearchHistory(page.lastQuery || field.text.trim())
+            }
+
             Label {
-                visible: page.typed && !!page.results.offline
+                visible: page.typed && !!page.results.offline && page.filter !== "lyrics"
                 text: I18n.t("Offline — showing matches from your library")
                 color: Theme.dim
                 font.pixelSize: 13
