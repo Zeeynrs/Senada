@@ -847,6 +847,7 @@ class Player(QObject):
         self._queue = [dict(track)]
         self._unshuffled = None
         self._state["contextUri"] = ""
+        self._set_part_mode("")  # a song picked from a lyrics search: the whole song again
         self._play_index(0, start_position_ms=start_ms)
 
     @Slot(str, str)

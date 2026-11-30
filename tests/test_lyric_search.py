@@ -398,6 +398,10 @@ class Player(QObject):
     def state(self): return {}
     @Slot(str)
     def addToQueue(self, uri): pass
+    @Property(int, notify=stateChanged)
+    def partsRevision(self): return 0
+    @Slot(str, result=bool)
+    def hasParts(self, uri): return False
 
 class Downloads(QObject):
     changed = Signal()

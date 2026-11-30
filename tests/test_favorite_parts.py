@@ -279,6 +279,13 @@ class Medley(unittest.TestCase):
         self.assertEqual(self.player.partMode, "")
         self.assertEqual(self.engine.played[-1], ("https://audio/3", 0))
 
+    def test_a_song_from_a_lyrics_search_plays_whole_again(self):
+        self.player.playFavoriteParts(self.tracks)
+        self.player.play_from(song(3), 45_000)
+        self.assertEqual(self.player.partMode, "")
+        self.assertEqual(self.engine.played[-1][0], "https://audio/3")
+        self.assertEqual(self.player.position, 45_000)  # from the line found, not from its part
+
     def test_turning_it_off_lets_the_song_play_on(self):
         self.player.playFavoriteParts(self.tracks)
         self.engine.pos(60, 70)
