@@ -10,6 +10,12 @@ CHANGELOG = [
     {
         "version": "next",
         "date": "",
+        "en": {"new": [], "fixed": []},
+        "id": {"new": [], "fixed": []},
+    },
+    {
+        "version": "1.2.5",
+        "date": "2026-12-02",
         "en": {
             "new": [
                 "Favorite parts: mark the part of a song you love most, from its lyrics or with Mark start and Mark "
@@ -27,9 +33,13 @@ CHANGELOG = [
                 "shelf you can drag anywhere and reorder, the songs as a cover flow and a dock where you can also "
                 "search or paste a link. "
                 "Pick it, and the background, in Settings → Player.",
+                "A new full view style, Orbit (replaces Cinema): a circular cover with playback and volume rings, the "
+                "artist's albums in an arc, a movable queue, and a desktop background.",
             ],
             "fixed": [
-                "The Running lyrics and Cover glass mini player styles were removed. Users of either style move to Classic.",
+                "The Running lyrics and Cover glass mini player styles were removed (users move to Classic); saved "
+                "Cinema full-view choices move to Orbit.",
+                "Lyrics source, timing, karaoke and share controls now wrap and stack cleanly in narrow panels.",
             ],
         },
         "id": {
@@ -49,9 +59,13 @@ CHANGELOG = [
                 "yang bisa dipindah ke mana saja dan diurutkan ulang, lagu-lagu sebagai cover flow, dan dock yang juga "
                 "bisa dipakai mencari lagu atau menempel link. "
                 "Pilih gaya dan latarnya di Pengaturan → Pemutar.",
+                "Gaya tampilan penuh baru, Orbit (menggantikan Bioskop): sampul bulat dengan kontrol posisi putar dan "
+                "volume melingkar, album artis dalam susunan melingkar, antrean yang bisa dipindah, dan latar desktop.",
             ],
             "fixed": [
-                "Gaya Lirik berjalan dan Kaca sampul dihapus dari pemutar mini. Pengguna kedua gaya itu otomatis beralih ke Klasik.",
+                "Gaya Lirik berjalan dan Kaca sampul dihapus dari pemutar mini (otomatis beralih ke Klasik); pilihan "
+                "tampilan penuh Bioskop yang tersimpan beralih ke Orbit.",
+                "Kontrol sumber lirik, waktu, karaoke, dan bagikan kini tersusun rapi tanpa bertumpuk di panel yang sempit.",
             ],
         },
     },
