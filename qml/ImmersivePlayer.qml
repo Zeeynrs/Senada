@@ -6,8 +6,8 @@ import QtQuick.Layouts
 // Full-window "now playing": the cover large on the left with the music's spectrum (bars or
 // wave) standing on the seek bar, controls and volume under it, synced lyrics, queue and
 // equalizer on the right, on the blurred cover art.
-// With the vinyl, poster or cinema full view style (wide windows) its own player (VinylPlayer,
-// PosterPlayer, CinemaPlayer) takes the place of the cover and lyrics columns.
+// With the vinyl, poster, cinema or desktop full view style (wide windows) its own player
+// (VinylPlayer, PosterPlayer, CinemaPlayer, DeskPlayer) takes the place of the cover and lyrics columns.
 Item {
     id: im
     objectName: "immersive"
@@ -20,7 +20,7 @@ Item {
     readonly property bool shown: y < height
     readonly property string fullStyle: session ? session.immersiveStyle : "visualizer"
     // a style with its own layout replaces the columns below
-    readonly property var stagedStyles: ["vinyl", "poster", "cinema"]
+    readonly property var stagedStyles: ["vinyl", "poster", "cinema", "desk"]
     readonly property bool staged: wide && stagedStyles.indexOf(fullStyle) >= 0
     signal close()
 
@@ -94,11 +94,13 @@ Item {
     Loader {
         anchors.fill: parent
         active: im.staged && im.shown
-        sourceComponent: im.fullStyle === "poster" ? posterComp : im.fullStyle === "cinema" ? cinemaComp : vinylComp
+        sourceComponent: im.fullStyle === "poster" ? posterComp : im.fullStyle === "cinema" ? cinemaComp
+                       : im.fullStyle === "desk" ? deskComp : vinylComp
     }
     // their volume: upright along the right edge, in the middle of the space between the bars
+    // (the desktop keeps its volume in its dock)
     VolumeRail {
-        visible: im.staged && im.shown
+        visible: im.staged && im.shown && im.fullStyle !== "desk"
         anchors.right: parent.right
         anchors.rightMargin: 22
         y: 68 + (parent.height - 68 - 116 - height) / 2
@@ -123,6 +125,16 @@ Item {
         }
     }
     Component {
+        id: deskComp
+        DeskPlayer {
+            active: im.shown
+            panel: im.panel
+            showPanel: im.showPanel
+            onCloseRequested: im.close()
+            onPanelRequested: (name) => im.selectPanel(name)
+        }
+    }
+    Component {
         id: posterComp
         PosterPlayer {
             active: im.shown
@@ -137,6 +149,7 @@ Item {
     // ========================================================================
     Item {
         id: topBar
+        visible: !(im.staged && im.fullStyle === "desk")  // the desktop has its buttons in its dock
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top

@@ -30,6 +30,7 @@ PART_ARM_BEFORE_MS = 1500  # a part counts as reached once the position is this 
 PART_ARM_AFTER_MS = 5000   # …or this far into it (other positions belong to the song before)
 PART_END_SLACK_MS = 150    # a part is over this close to its end (the position comes in steps)
 PART_RESTART_MS = 4000     # "previous" this far into a part starts the part again
+PLAYED_SHOWN = 3           # songs before the current one the full view's cover flow shows
 
 
 def download(url: str) -> bytes:
@@ -188,6 +189,13 @@ class Player(QObject):
         # Expose queue tracks after current index
         if self._queue_index >= 0 and self._queue_index + 1 < len(self._queue):
             return self._queue[self._queue_index + 1:]
+        return []
+
+    @Property("QVariantList", notify=queueChanged)
+    def played(self):
+        """The last songs of the queue before the one playing, the nearest one last."""
+        if self._queue_index > 0:
+            return self._queue[max(0, self._queue_index - PLAYED_SHOWN):self._queue_index]
         return []
 
     @Property(str, notify=accentChanged)
@@ -583,6 +591,13 @@ class Player(QObject):
     def skip(self, count):
         target = self._queue_index + max(1, count)
         if target < len(self._queue):
+            self._play_index(target)
+
+    @Slot(int)
+    def back(self, count):
+        """Play the song `count` places before the current one in the queue."""
+        target = self._queue_index - max(1, count)
+        if 0 <= target < len(self._queue):
             self._play_index(target)
 
     @Slot()

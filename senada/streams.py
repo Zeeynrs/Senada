@@ -116,6 +116,10 @@ class StreamResolver:
                 self._running.pop(video_id, None)
             running.set()
 
+    def _format(self) -> str:
+        """The yt-dlp format to ask for (a subclass may want a video stream, see videos.py)."""
+        return format_for_quality(self.quality)
+
     def _fetch(self, video_id: str) -> tuple[str, float]:
         """(stream address, unix time from which it works)."""
         from .engine import find_tool
@@ -136,7 +140,7 @@ class StreamResolver:
 
     def _run(self, ytdlp: str, extra: list[str], video_id: str) -> tuple[str, float]:
         cmd = [ytdlp, "--no-warnings", "--no-playlist", "--socket-timeout", "10", *extra,
-               "-f", format_for_quality(self.quality), "-O", "%(.{url,available_at})j", watch_url(video_id)]
+               "-f", self._format(), "-O", "%(.{url,available_at})j", watch_url(video_id)]
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                     text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)

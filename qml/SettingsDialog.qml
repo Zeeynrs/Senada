@@ -60,7 +60,7 @@ Popup {
         { group: "Interface", key: "player", icon: "play", title: "Player",
           desc: "The full view, the seek bar and the player bar.",
           words: ["Full view style", "Full view", "Visualizer", "Vinyl record", "Turntable", "Poster", "Magazine",
-                  "Cinema", "Movie", "Subtitles",
+                  "Cinema", "Movie", "Subtitles", "Desktop", "Clock", "Wallpaper", "Desktop background", "Music video",
                   "Seek bar", "Progress bar", "Wave", "Waveform", "Dots", "Player bar", "Docked", "Floating"] },
         { group: "Interface", key: "miniplayer", icon: "mini-player", title: "Mini player & tray",
           desc: "The small player while Senada is minimized, and the icon next to the clock.",
@@ -1147,17 +1147,37 @@ Popup {
                 hint: ({
                     "vinyl": I18n.t("A spinning record on the left edge with a tonearm that follows the song (drag it to seek); the lyrics fan out around the record."),
                     "poster": I18n.t("A magazine poster: the cover large and sharp, the title huge and upright beside it, the sung line as a pull quote."),
-                    "cinema": I18n.t("A cinema screen: the cover is a wide film still the camera pans down as the song plays, the title rolls as opening credits and the lyrics are the subtitles; the queue is a board of showtimes.")
+                    "cinema": I18n.t("A cinema screen: the cover is a wide film still the camera pans down as the song plays, the title rolls as opening credits and the lyrics are the subtitles; the queue is a board of showtimes."),
+                    "desk": I18n.t("A desktop: the music video or the cover is the wallpaper in a frame glowing in its colour, a large frosted-glass clock at the top, the queue on a shelf you can move, the songs as a cover flow in the middle, and a dock with the controls and search along the bottom.")
                 })[session.immersiveStyle] || I18n.t("The cover large on the left, the music's spectrum on the seek bar under it, the lyrics next to it.")
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 4
+                    columns: 5
                     rowSpacing: 10
-                    columnSpacing: 14
+                    columnSpacing: 12
                     ViewStyleCard { viewStyle: "visualizer"; label: I18n.t("Visualizer") }
                     ViewStyleCard { viewStyle: "vinyl"; label: I18n.t("Vinyl record") }
                     ViewStyleCard { viewStyle: "poster"; label: I18n.t("Poster") }
                     ViewStyleCard { viewStyle: "cinema"; label: I18n.t("Cinema") }
+                    ViewStyleCard { viewStyle: "desk"; label: I18n.t("Desktop") }
+                }
+            }
+            Divider { visible: session.immersiveStyle === "desk" }
+            SettingRow {
+                visible: session.immersiveStyle === "desk"
+                label: I18n.t("Desktop background")
+                hint: session.deskBackground === "video"
+                      ? I18n.t("The song's music video plays silently in step with the song (up to 720p, about 7 MB a minute). Songs without one show the cover.")
+                      : I18n.t("The cover, blurred and slowly drifting. Light: nothing more to download.")
+                NCombo {
+                    objectName: "deskBackgroundCombo"
+                    Layout.preferredWidth: 220
+                    model: [
+                        { key: "cover", label: I18n.t("Blurred cover") },
+                        { key: "video", label: I18n.t("Music video") }
+                    ]
+                    value: session.deskBackground
+                    onPicked: (key) => session.deskBackground = key
                 }
             }
             Divider {}

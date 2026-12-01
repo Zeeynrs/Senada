@@ -29,8 +29,17 @@ def _os_user_name() -> str:
         return ""
 
 
+def _share_pair(value) -> list:
+    """[x, y], each a share 0..1 of a room, from a saved or given value; [] when it is not one."""
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return []
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+        return []
+    return [min(1.0, max(0.0, float(v))) for v in value]
+
+
 # full view styles (qml/ImmersivePlayer.qml); the first is the default
-IMMERSIVE_STYLES = ("visualizer", "vinyl", "poster", "cinema")
+IMMERSIVE_STYLES = ("visualizer", "vinyl", "poster", "cinema", "desk")
 ISLAND_DOCK_MIN, ISLAND_DOCK_MAX, ISLAND_DOCK_DEFAULT = 5, 15, 10
 # settings that are one of a few words; the first of each is the default.
 # lyrics_*: how lyrics look and move (qml/LyricLine.qml, qml/LyricsView.qml); player_bar: docked
@@ -43,6 +52,8 @@ CHOICES = {
     "lyrics_highlight": ("bright", "glow", "karaoke"),
     "lyrics_word": ("wipe", "rise", "pop"),
     "lyrics_motion": ("slide", "spring", "none"),
+    # behind the Desktop full view: the cover blurred and drifting (light), or the music video
+    "desk_background": ("cover", "video"),
 }
 
 class Session(QObject):
@@ -257,6 +268,23 @@ class Session(QObject):
     accentColor = Property(str, *_setting("accent"), notify=changed)
     accentStrength = Property(str, *_setting("accent_strength"), notify=changed)
     visualizerEnabled = Property(bool, *_setting("visualizer"), notify=changed)
+    deskGlow = Property(bool, *_setting("desk_glow"), notify=changed)
+
+    def _place(key):
+        """A place in the Desktop full view a panel was dragged to (see _share_pair)."""
+        def getter(self):
+            return _share_pair(self.settings[key])
+
+        def setter(self, value):
+            self.settings[key] = _share_pair(value)
+            self.changed.emit()
+        return getter, setter
+
+    # where the queue and the lyrics panel of the Desktop full view were dragged to
+    # (qml/DeskPlayer.qml): [x, y] as shares of the room each can move in, so they keep their
+    # places when the window is resized; [] is their own place
+    deskQueuePos = Property("QVariantList", *_place("desk_queue_pos"), notify=changed)
+    deskLyricsPos = Property("QVariantList", *_place("desk_lyrics_pos"), notify=changed)
     visualizerStyle = Property(str, *_setting("visualizer_style"), notify=changed)
     def _get_immersive_style(self):
         style = self.settings["immersive_style"]
@@ -315,6 +343,7 @@ class Session(QObject):
     lyricsSize = Property(str, *_choice("lyrics_size"), notify=changed)
     lyricsFont = Property(str, *_choice("lyrics_font"), notify=changed)
     lyricsAlign = Property(str, *_choice("lyrics_align"), notify=changed)
+    deskBackground = Property(str, *_choice("desk_background"), notify=changed)
     lyricsHighlight = Property(str, *_choice("lyrics_highlight"), notify=changed)
     lyricsWord = Property(str, *_choice("lyrics_word"), notify=changed)
     lyricsMotion = Property(str, *_choice("lyrics_motion"), notify=changed)

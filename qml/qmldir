@@ -9,6 +9,13 @@ Chip 1.0 Chip.qml
 CollectionPage 1.0 CollectionPage.qml
 Cover 1.0 Cover.qml
 DevicesPopup 1.0 DevicesPopup.qml
+DeskBackdrop 1.0 DeskBackdrop.qml
+DeskCoverFlow 1.0 DeskCoverFlow.qml
+DeskDock 1.0 DeskDock.qml
+DeskGlow 1.0 DeskGlow.qml
+DeskPlacement 1.0 DeskPlacement.qml
+DeskPlayer 1.0 DeskPlayer.qml
+DeskQueue 1.0 DeskQueue.qml
 DownloadButton 1.0 DownloadButton.qml
 EqualizerLines 1.0 EqualizerLines.qml
 EqualizerView 1.0 EqualizerView.qml
@@ -84,3 +91,4 @@ LyricTicker 1.0 LyricTicker.qml
 LyricMotion 1.0 LyricMotion.qml
 InterludeDots 1.0 InterludeDots.qml
 SoundBars 1.0 SoundBars.qml
+GlassClock 1.0 GlassClock.qml

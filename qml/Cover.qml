@@ -11,6 +11,7 @@ Item {
     property int scallops: 24
     property real scallopDepth: 0.038
     property bool simple: false  // plain square image, cheaper for long lists
+    property bool keep: true     // keep the picture in memory after it goes (false: lists that come and go)
     property string fallbackIcon: "note"
     property url fallback                 // shown instead when `source` cannot be loaded
     property bool failed: false
@@ -101,6 +102,7 @@ Item {
         }
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
+        cache: root.keep
         sourceSize.width: root.loadSize
         sourceSize.height: root.loadSize
         visible: !root.shaped && root.ready

@@ -6,6 +6,7 @@ import QtQuick.Controls
 //   vinyl       a record on the left edge with its tonearm, the lyrics fanned out around it
 //   poster      the cover large, the title upright beside it, a headline and a pull quote
 //   cinema      a screen in a dark room, a wide still between black bars, a subtitle under it
+//   desk        a glowing frame, a tall clock, a shelf on the left, a cover flow and a dock
 // Always dark, like the full view itself (it sits on the blurred cover art).
 Item {
     id: pv
@@ -37,7 +38,7 @@ Item {
     // ---- visualizer ---------------------------------------------------------------------
     Item {
         anchors.fill: parent
-        visible: ["vinyl", "poster", "cinema"].indexOf(pv.style) < 0
+        visible: ["vinyl", "poster", "cinema", "desk"].indexOf(pv.style) < 0
         readonly property real x0: pv.w * 0.12
         readonly property real side: pv.h * 0.44
 
@@ -324,5 +325,107 @@ Item {
             }
         }
         BottomStrip { w: pv.w; h: pv.h }
+    }
+
+    // ---- desk ---------------------------------------------------------------------------------
+    Item {
+        anchors.fill: parent
+        visible: pv.style === "desk"
+        Rectangle {  // the cover as the wallpaper
+            anchors.fill: parent
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#1c1a20" }
+                GradientStop { position: 0.6; color: "#2b2430" }
+                GradientStop { position: 1; color: "#16151b" }
+            }
+        }
+        Rectangle {  // the glowing frame
+            anchors.fill: parent
+            color: "transparent"
+            border.width: Math.max(2, pv.h * 0.025)
+            border.color: Qt.rgba(1, 0.54, 0.24, 0.85)
+        }
+        Label {  // the tall clock, top middle
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.horizontalCenterOffset: implicitWidth * 0.2  // it is squeezed towards its left edge
+            y: pv.h * 0.02
+            text: "2:30"
+            color: "#e0a873"
+            font.pixelSize: pv.h * 0.26
+            font.weight: Font.Light
+            transform: Scale { xScale: 0.6 }
+        }
+        Column {  // the shelf: the playing song as a glowing pill, the rest under it
+            x: pv.w * 0.05; y: pv.h * 0.34
+            spacing: pv.h * 0.035
+            Rectangle {
+                width: pv.w * 0.2; height: pv.h * 0.09
+                radius: height / 3
+                color: Qt.rgba(1, 0.54, 0.24, 0.3)
+                border.color: Qt.rgba(1, 0.54, 0.24, 0.9)
+                Rectangle { x: 3; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.height - 6; height: width; radius: 2; color: pv.warm1 }
+            }
+            Repeater {
+                model: 4
+                Row {
+                    required property int index
+                    leftPadding: 3
+                    spacing: 3
+                    opacity: 1 - index * 0.2
+                    Rectangle { width: pv.h * 0.06; height: width; radius: 2; color: Qt.rgba(1, 1, 1, 0.35) }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter
+                                width: pv.w * (0.07 + 0.025 * (index % 2)); height: 3; radius: 1.5; color: Qt.rgba(1, 1, 1, 0.5) }
+                }
+            }
+        }
+        Repeater {  // the cover flow
+            model: [-2, -1, 1, 2, 0]
+            Rectangle {
+                required property var modelData
+                readonly property int away: Math.abs(modelData)
+                readonly property real side: pv.h * (away === 0 ? 0.32 : away === 1 ? 0.25 : 0.2)
+                width: side
+                height: side * 1.22
+                x: pv.w * 0.55 - width / 2 + modelData * pv.h * (away === 1 ? 0.25 : 0.21)
+                y: pv.h * 0.56 - height / 2
+                radius: 3
+                color: Qt.rgba(1, 1, 1, away === 0 ? 0.14 : 0.08)
+                border.color: Qt.rgba(1, 1, 1, away === 0 ? 0.35 : 0.15)
+                Rectangle {
+                    x: 2; y: 2
+                    width: parent.width - 4; height: width
+                    radius: 2
+                    opacity: parent.away === 0 ? 1 : 0.6
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: pv.warm1 }
+                        GradientStop { position: 1; color: pv.warm2 }
+                    }
+                }
+            }
+        }
+        Rectangle {  // the dock, in the middle of the bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: pv.h * 0.84
+            width: pv.w * 0.6; height: pv.h * 0.09
+            radius: height / 2
+            color: Qt.rgba(0, 0, 0, 0.45)
+            border.color: Qt.rgba(1, 1, 1, 0.18)
+            Row {
+                x: parent.height * 0.3
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                Rectangle { width: 6; height: 6; radius: 3; color: Qt.rgba(1, 0.54, 0.24, 1) }
+                Repeater {
+                    model: [3, 5, 3]
+                    Rectangle { required property var modelData; anchors.verticalCenter: parent.verticalCenter
+                                width: modelData; height: modelData; radius: modelData / 2; color: "#ffffff" }
+                }
+            }
+            Rectangle { x: parent.width * 0.32; anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width * 0.36; height: 2; radius: 1; color: Qt.rgba(1, 1, 1, 0.3)
+                Rectangle { width: parent.width * 0.4; height: parent.height; radius: 1; color: "#ffffff" } }
+        }
     }
 }

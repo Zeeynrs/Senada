@@ -22,6 +22,11 @@ CHANGELOG = [
                 "Karaoke mode: the microphone under the lyrics takes the singer's voice out, so you can sing along.",
                 "Listen together: friends scan a code of their own and add songs to the queue from their phones, "
                 "with their name next to each song.",
+                "A new full view style, Desktop: the song's music video or its cover, blurred and drifting, as the "
+                "wallpaper in a living frame glowing in the cover's colour, a large frosted-glass clock, the queue on a "
+                "shelf you can drag anywhere and reorder, the songs as a cover flow and a dock where you can also "
+                "search or paste a link. "
+                "Pick it, and the background, in Settings → Player.",
             ],
             "fixed": [
                 "The Running lyrics and Cover glass mini player styles were removed. Users of either style move to Classic.",
@@ -39,6 +44,11 @@ CHANGELOG = [
                 "Mode karaoke: tombol mikrofon di bawah lirik menghilangkan suara penyanyi, jadi kamu bisa ikut bernyanyi.",
                 "Dengar bareng: teman memindai kode khusus dan menambahkan lagu ke antrean dari HP mereka, "
                 "dengan nama mereka di samping setiap lagu.",
+                "Gaya tampilan penuh baru, Desktop: video musik lagu atau sampulnya yang diblur dan bergerak sebagai "
+                "wallpaper, dengan bingkai bercahaya yang terus bergerak dalam warna sampul, jam besar dari kaca buram, antrean di rak "
+                "yang bisa dipindah ke mana saja dan diurutkan ulang, lagu-lagu sebagai cover flow, dan dock yang juga "
+                "bisa dipakai mencari lagu atau menempel link. "
+                "Pilih gaya dan latarnya di Pengaturan → Pemutar.",
             ],
             "fixed": [
                 "Gaya Lirik berjalan dan Kaca sampul dihapus dari pemutar mini. Pengguna kedua gaya itu otomatis beralih ke Klasik.",
