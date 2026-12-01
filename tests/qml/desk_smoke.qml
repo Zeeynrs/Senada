@@ -11,12 +11,20 @@ Window {
     height: 800
     color: "#000000"
     property int escapes: 0
+    property bool orbitStyle: false
 
     Shortcut { sequence: "Escape"; onActivated: window.escapes += 1 }
 
-    DeskPlayer {
-        objectName: "desk"
+    Loader {
         anchors.fill: parent
-        active: true
+        sourceComponent: window.orbitStyle ? immersiveView : desktopView
+    }
+    Component {
+        id: immersiveView
+        ImmersivePlayer { open: true }
+    }
+    Component {
+        id: desktopView
+        DeskPlayer { objectName: "desk"; active: true }
     }
 }

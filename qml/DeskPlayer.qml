@@ -11,6 +11,7 @@ import QtQuick.Effects
 Item {
     id: dp
     property bool active: true            // the full view is on screen
+    property bool orbit: false
     property string panel: "lyrics"       // "lyrics" | "queue" | "equalizer"
     property bool showPanel: true
     signal closeRequested()
@@ -20,7 +21,11 @@ Item {
     readonly property real margin: 40
     readonly property bool sidePanel: showPanel && panel !== "queue"
     readonly property real panelW: Math.max(240, Math.min(360, width * 0.24))
-    readonly property real shelfW: Math.max(250, Math.min(340, width * 0.23))
+    readonly property real shelfW: orbit ? Math.max(188, Math.min(300, width * 0.17))
+                                        : Math.max(250, Math.min(340, width * 0.23))
+    readonly property real orbitCenterX: Math.round(width * 0.47)
+    readonly property real orbitCenterY: Math.round(height * 0.54)
+    readonly property real orbitDiameter: Math.round(Math.max(96, Math.min(400, height * 0.30, width * 0.23)))
     property Item frontPanel: sidePanel
     // the colour of the cover, bright enough to glow; a warm amber without one
     readonly property color tint: Theme.songHasColor
@@ -34,6 +39,16 @@ Item {
         anchors.fill: parent
         active: dp.active
         mode: session ? session.deskBackground : "cover"
+    }
+    Loader {
+        objectName: "orbitBackdrop"
+        anchors.fill: parent
+        active: dp.orbit
+        visible: active && wall.videoState !== "playing"
+        sourceComponent: Rectangle {
+            color: "#ca03091c"
+            OrbitBackdrop { anchors.fill: parent }
+        }
     }
     // darker on the left (the shelf) and along the bottom (the dock)
     Rectangle {
@@ -60,6 +75,7 @@ Item {
         anchors.fill: parent
         visible: session ? session.deskGlow : true
         running: dp.active && visible
+        vivid: dp.orbit
         tint: dp.tint
     }
 
@@ -78,7 +94,10 @@ Item {
         // English as on a lock screen ("Tue Dec 1", "2:30"); Indonesian with its own order and a
         // 24-hour clock ("Sel 1 Des", "20:30")
         readonly property bool english: I18n.lang !== "id"
+        readonly property string timeText: english
+            ? ((now.getHours() % 12) || 12) + loc.toString(now, ":mm") : loc.toString(now, "H:mm")
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: dp.orbit ? dp.orbitCenterX - dp.width / 2 : 0
         y: Math.round(dp.height * 0.03)
         width: Math.max(dateLabel.implicitWidth, time.implicitWidth)
         height: dateLabel.height + time.anchors.topMargin + time.implicitHeight
@@ -98,9 +117,7 @@ Item {
             anchors.topMargin: -Math.round(pixelSize * 0.08)
             anchors.horizontalCenter: parent.horizontalCenter
             // (Qt's "h" only counts to 12 next to an AM/PM, which a lock screen leaves out)
-            text: clockBox.english
-                  ? ((clockBox.now.getHours() % 12) || 12) + clockBox.loc.toString(clockBox.now, ":mm")
-                  : clockBox.loc.toString(clockBox.now, "H:mm")
+            text: clockBox.timeText
             pixelSize: Math.round(Math.max(90, Math.min(220, dp.height * 0.21)))
             backdrop: wall
         }
@@ -115,8 +132,10 @@ Item {
         anchors.bottom: parent.bottom
         anchors.leftMargin: dp.margin
         anchors.rightMargin: dp.margin
-        anchors.bottomMargin: 28
+        anchors.bottomMargin: dp.orbit ? Math.round(dp.height * 0.155) : 28
         height: implicitHeight
+        orbit: dp.orbit
+        orbitCenterOffset: dp.orbitCenterX - dp.width / 2
         tint: dp.tint
         panel: dp.panel
         showPanel: dp.showPanel
@@ -144,18 +163,30 @@ Item {
         return panelWidth * Math.cos(panelTurn) * panelPerspective(panelWidth)
     }
 
-    readonly property real shelfBottom: Math.max(0, dockTop - 12)
-    readonly property real shelfHomeY: Math.max(0, Math.min(shelfBottom, Math.round(coverTop - flow.cardHeight * 0.376)))
+    // Leave the full width of the clock clear even when it changes from three digits to four.
+    readonly property real orbitShelfRight: Math.min(orbitCenterX - orbitDiameter * 0.57,
+                                                     orbitCenterX - time.longestTimeWidth / 2) - panelGap
+    readonly property real orbitShelfTop: orbitShelfRight < projectedWidth(shelfW)
+                                         ? Math.max(height * 0.17, clockBox.y + clockBox.height + panelGap)
+                                         : height * 0.17
+    readonly property real shelfBottom: Math.max(0, orbit ? Math.min(dockTop - 12, height * 0.714) : dockTop - 12)
+    readonly property real shelfHomeY: Math.max(0, Math.min(shelfBottom, Math.round(orbit
+            ? orbitShelfTop : coverTop - flow.cardHeight * 0.376)))
     readonly property real shelfH: Math.min(shelfBottom - shelfHomeY, shelf.implicitHeight)
     DeskPlacement {
         id: shelfPlace
-        home: Qt.point(Math.round(Math.max(0, dp.coverLeft - dp.panelGap - dp.projectedWidth(dp.shelfW))),
+        readonly property real rightEdge: dp.orbit ? dp.orbitShelfRight : dp.coverLeft - dp.panelGap
+        home: Qt.point(Math.round(Math.max(0, rightEdge - dp.projectedWidth(dp.shelfW))),
                        dp.shelfHomeY)
         roomWidth: Math.max(0, dp.width - dp.shelfW)
         roomHeight: dp.shelfBottom - dp.shelfH
         holding: shelf.holding
-        saved: session ? session.deskQueuePos : []
-        onSave: (place) => { if (session) session.deskQueuePos = place }
+        saved: session ? (dp.orbit ? session.orbitQueuePos : session.deskQueuePos) : []
+        onSave: (place) => {
+            if (!session) return
+            if (dp.orbit) session.orbitQueuePos = place
+            else session.deskQueuePos = place
+        }
     }
     DeskQueue {
         id: shelf
@@ -167,6 +198,7 @@ Item {
         // Keep the shelf behind the album cards throughout the drag.
         z: dp.frontPanel === shelf ? 0.5 : 0
         active: dp.active
+        compact: dp.orbit
         tint: dp.tint
         // The tilt follows the settled position so the pointer holds the same spot while dragging.
         mirrored: shelfPlace.onRight
@@ -186,15 +218,20 @@ Item {
                                             + (lyricsHead.height - lyricsHeight) / 2 * panelPerspective(panelW)
     DeskPlacement {
         id: lyricsPlace
-        readonly property real homeX: dp.width - dp.coverLeft + dp.panelGap - (dp.panelW - dp.projectedWidth(dp.panelW))
-        readonly property real homeY: dp.coverTop - flow.cardHeight * 0.558 - dp.lyricsGripOffset
+        readonly property real homeX: dp.orbit ? roomWidth - dp.margin
+            : dp.width - dp.coverLeft + dp.panelGap - (dp.panelW - dp.projectedWidth(dp.panelW))
+        readonly property real homeY: dp.orbit ? dp.height * 0.19 : dp.coverTop - flow.cardHeight * 0.558 - dp.lyricsGripOffset
         home: Qt.point(Math.round(Math.min(roomWidth, Math.max(0, homeX))),
                        Math.round(Math.min(roomHeight, Math.max(0, homeY))))
         roomWidth: Math.max(0, dp.width - dp.panelW)
         roomHeight: Math.max(0, dp.dockTop - Math.min(180, dp.lyricsHeight))
         holding: lyricsHomeTap.pressed
-        saved: session ? session.deskLyricsPos : []
-        onSave: (place) => { if (session) session.deskLyricsPos = place }
+        saved: session ? (dp.orbit ? session.orbitLyricsPos : session.deskLyricsPos) : []
+        onSave: (place) => {
+            if (!session) return
+            if (dp.orbit) session.orbitLyricsPos = place
+            else session.deskLyricsPos = place
+        }
     }
     Item {
         id: sidePanel
@@ -307,14 +344,29 @@ Item {
         width: dp.width - 2 * x
         y: clockBox.y + clockBox.height - 6
         height: seek.y - 34 - y   // room under the cards for the dots
-        active: dp.active
+        active: dp.active && !dp.orbit
+        visible: !dp.orbit
         tint: dp.tint
+    }
+    Loader {
+        anchors.fill: parent
+        active: dp.active && dp.orbit
+        z: 1
+        sourceComponent: OrbitDeck {
+            centerX: dp.orbitCenterX
+            centerY: dp.orbitCenterY
+            diameter: dp.orbitDiameter
+            markersX: shelfPlace.home.x + dp.shelfW * 0.34
+            markersY: Math.round(dp.height * 0.734)
+            tint: dp.tint
+        }
     }
     // the seek bar in the middle over the dock, in line with the round buttons standing on it
     // and short of them: elapsed time, the bar, the time left
     ImmersiveSeek {
         id: seek
         objectName: "deskSeek"
+        visible: !dp.orbit
         width: Math.max(220, Math.min(480, 2 * (dock.x + dock.toolsLeft - 24 - dp.width / 2)))
         x: (dp.width - width) / 2
         y: dock.y + dock.toolsMiddle - height / 2
@@ -324,6 +376,7 @@ Item {
     Row {
         id: dots
         objectName: "deskDots"
+        visible: !dp.orbit
         x: flow.x + flow.leftEdge
         y: flow.y + flow.bottomEdge + 16
         z: 1

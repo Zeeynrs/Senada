@@ -14,10 +14,12 @@ Item {
     readonly property bool glass: backdrop !== null && GraphicsInfo.api !== GraphicsInfo.Software
     readonly property real pad: 40   // room around the figures for the blur and the shadow
     readonly property string family: nunito.status === FontLoader.Ready ? nunito.name : ""
+    readonly property real longestTimeWidth: timeMetrics.advanceWidth
     implicitWidth: figures.implicitWidth
     implicitHeight: figures.implicitHeight
 
     FontLoader { id: nunito; source: "fonts/Nunito.ttf" }
+    TextMetrics { id: timeMetrics; font: figures.font; text: "00:00" }
 
     // the figures (an inline component sees nothing of this file: it is given the size and font)
     component Figures: Text {

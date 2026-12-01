@@ -289,6 +289,109 @@ sys.exit(app.exec())
 '''
 
 
+FOOTER_SCRIPT = r'''
+import sys
+from pathlib import Path
+from PySide6.QtCore import QPointF, QRectF, Qt, QUrl
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQuick import QQuickWindow
+from PySide6.QtTest import QTest
+
+app = QGuiApplication([])
+engine = QQmlEngine()
+base = QUrl.fromLocalFile(str(Path(sys.argv[1]) / "lyrics_footer_test.qml"))
+components = []
+
+def create(data):
+    component = QQmlComponent(engine)
+    component.setData(data, base)
+    instance = component.create()
+    assert instance is not None, component.errorString()
+    components.append(component)
+    return instance
+
+stubs = create(b"""
+import QtQuick
+QtObject {
+    property QtObject player: QtObject { property var state: ({hasTrack: true}) }
+    property QtObject effects: QtObject { property bool karaoke: false }
+    property QtObject lyrics: QtObject {
+        property string status: "ready"
+        property string source: "auto"
+        property string sourceName: "BetterLyrics"
+        property bool offline: true
+        property bool synced: true
+        property var lines: []
+        property var sources: [{key: "auto", name: "Automatic"}, {key: "lrclib", name: "LRCLIB"}]
+        property int current: -1
+        property int position: 0
+        property int offset: 0
+        function adjustOffset(delta) { offset += delta }
+        function resetOffset() { offset = 0 }
+    }
+}
+""")
+for name in ("player", "effects", "lyrics"):
+    engine.rootContext().setContextProperty(name, stubs.property(name))
+lyrics = stubs.property("lyrics")
+
+window = create(b"""
+import QtQuick
+Window {
+    id: win
+    width: 1720
+    height: 400
+    visible: true
+    property int panelWidth: 240
+    LyricsView { objectName: "view"; width: win.panelWidth; height: win.height }
+    RightPanel { objectName: "sidebar"; x: 860; width: win.panelWidth; height: win.height }
+}
+""")
+
+def descendants(item):
+    yield item
+    for child in item.childItems():
+        yield from descendants(child)
+
+def bounds(item):
+    return QRectF(item.mapToScene(QPointF()), item.size())
+
+QTest.qWait(100)
+for width in (240, 850):
+    window.setProperty("panelWidth", width)
+    QTest.qWait(50)
+    for name in ("view", "sidebar"):
+        panel = next(item for item in window.contentItem().childItems() if item.objectName() == name)
+        items = list(descendants(panel))
+        source = next(item for item in items if item.metaObject().className().startswith("LyricsSourceButton_"))
+        earlier = next(item for item in items if item.property("iconName") == "previous")
+        timing = earlier.parentItem()
+        share = next(item for item in items if item.property("iconName") == "share")
+        assert bounds(panel).contains(bounds(source)), (name, width, bounds(source))
+        for controls in (timing, share):
+            assert not bounds(source).intersects(bounds(controls)), (name, width, bounds(source), bounds(controls))
+        assert (bounds(source).bottom() <= bounds(timing).top()) == (width == 240), (name, width)
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, bounds(earlier).center().toPoint())
+        assert lyrics.property("offset") == -500, (name, width)
+        later = next(item for item in items if item.property("iconName") == "next")
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, bounds(later).center().toPoint())
+        assert lyrics.property("offset") == 0, (name, width)
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, bounds(later).center().toPoint())
+        assert lyrics.property("offset") == 500, (name, width)
+        reset = timing.childItems()[1]
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, bounds(reset).center().toPoint())
+        assert lyrics.property("offset") == 0, (name, width)
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, bounds(source).center().toPoint())
+        QTest.qWait(50)
+        menu = next(item for item in source.children() if item.inherits("QQuickMenu"))
+        assert menu.property("opened"), (name, width)
+        menu.close()
+        QTest.qWait(50)
+print("FOOTER_OK")
+'''
+
+
 def run_qml(script, arg):
     return subprocess.run(
         [sys.executable, "-c", script, str(arg)],
@@ -311,6 +414,11 @@ class LineMotion(unittest.TestCase):
         result = run_qml(VIEW_SCRIPT, Path(__file__).parent.parent / "qml")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr[-3000:])
         self.assertIn("VIEW_OK", result.stdout)
+
+    def test_source_and_timing_controls_fit_at_narrow_and_wide_widths(self):
+        result = run_qml(FOOTER_SCRIPT, Path(__file__).parent.parent / "qml")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr[-3000:])
+        self.assertIn("FOOTER_OK", result.stdout)
 
 
 if __name__ == "__main__":

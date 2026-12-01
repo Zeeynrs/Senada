@@ -11,6 +11,8 @@ import QtQuick.Layouts
 Item {
     id: dock
     property color tint: "#ff8a3d"
+    property bool orbit: false
+    property real orbitCenterOffset: 0
     property string panel: "lyrics"
     property bool showPanel: true
     property string videoState: "off"   // the music video behind (DeskBackdrop.videoState)
@@ -28,6 +30,38 @@ Item {
         implicitHeight: 34
         size: 17
         tint: Qt.rgba(1, 1, 1, 0.82)
+    }
+    component Transport: RowLayout {
+        spacing: dock.orbit ? 8 : 4
+        DockButton {
+            iconName: "previous"
+            outlined: dock.orbit
+            tip: I18n.t("Previous (Ctrl+←)")
+            onClicked: player.previous()
+        }
+        DockButton {
+            iconName: dock.s.isPlaying ? "pause" : "play"
+            size: dock.orbit ? 22 : 20
+            implicitWidth: dock.orbit ? 44 : 34
+            implicitHeight: implicitWidth
+            outlined: dock.orbit
+            tint: "#ffffff"
+            tip: dock.s.isPlaying ? I18n.t("Pause") : I18n.t("Play")
+            onClicked: player.togglePlay()
+        }
+        DockButton {
+            iconName: "next"
+            outlined: dock.orbit
+            tip: I18n.t("Next (Ctrl+→)")
+            onClicked: player.next()
+        }
+    }
+    component LikeButton: DockButton {
+        iconName: dock.s.liked ? "heart" : "heart-outline"
+        size: 16
+        tint: dock.s.liked ? Theme.like : Qt.rgba(1, 1, 1, 0.82)
+        tip: dock.s.liked ? I18n.t("Remove from Liked Songs") : I18n.t("Save to Liked Songs")
+        onClicked: player.toggleLike()
     }
     // a round button over the dock
     component RoundTool: Rectangle {
@@ -57,9 +91,9 @@ Item {
     Row {
         id: tools
         anchors.right: pill.right
-        anchors.rightMargin: 8
+        anchors.rightMargin: dock.orbit ? -12 : 8
         anchors.bottom: pill.top
-        anchors.bottomMargin: 12
+        anchors.bottomMargin: dock.orbit ? 2 : 12
         spacing: 10
         Rectangle {  // the search field opens to the left of the button
             id: searchBox
@@ -152,12 +186,13 @@ Item {
         id: pill
         objectName: "deskDock"
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: dock.orbit ? dock.orbitCenterOffset : 0
         anchors.bottom: parent.bottom
-        width: Math.min(parent.width, 780)
+        width: Math.min(parent.width, dock.orbit ? 590 : 780)
         height: 56
         radius: 28
-        color: Qt.rgba(0.07, 0.07, 0.09, 0.62)
-        border.width: 1
+        color: dock.orbit ? "transparent" : Qt.rgba(0.07, 0.07, 0.09, 0.62)
+        border.width: dock.orbit ? 0 : 1
         border.color: Qt.rgba(1, 1, 1, 0.16)
 
         RowLayout {
@@ -181,15 +216,7 @@ Item {
                 ToolTip.text: I18n.t("Close full view")
             }
             Item { implicitWidth: 6 }
-            DockButton { iconName: "previous"; tip: I18n.t("Previous (Ctrl+←)"); onClicked: player.previous() }
-            DockButton {
-                iconName: dock.s.isPlaying ? "pause" : "play"
-                size: 20
-                tint: "#ffffff"
-                tip: dock.s.isPlaying ? I18n.t("Pause") : I18n.t("Play")
-                onClicked: player.togglePlay()
-            }
-            DockButton { iconName: "next"; tip: I18n.t("Next (Ctrl+→)"); onClicked: player.next() }
+            Transport { visible: !dock.orbit }
             DockButton {
                 iconName: dock.s.repeat === "track" ? "repeat-one" : "repeat"
                 size: 15
@@ -198,9 +225,12 @@ Item {
                 onClicked: player.cycleRepeat()
             }
             Item { implicitWidth: 8 }
+            LikeButton { visible: dock.orbit && !!dock.s.hasTrack }
+            Item { visible: dock.orbit; Layout.fillWidth: true }
 
             // the song
             Item {
+                visible: !dock.orbit
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Cover {
@@ -235,14 +265,7 @@ Item {
             }
 
             Item { implicitWidth: 6 }
-            DockButton {
-                visible: !!dock.s.hasTrack
-                iconName: dock.s.liked ? "heart" : "heart-outline"
-                size: 16
-                tint: dock.s.liked ? Theme.like : Qt.rgba(1, 1, 1, 0.82)
-                tip: dock.s.liked ? I18n.t("Remove from Liked Songs") : I18n.t("Save to Liked Songs")
-                onClicked: player.toggleLike()
-            }
+            LikeButton { visible: !dock.orbit && !!dock.s.hasTrack }
             DockButton {
                 iconName: "lyrics"
                 active: dock.showPanel && dock.panel === "lyrics"
@@ -263,6 +286,7 @@ Item {
                 tint: Qt.rgba(1, 1, 1, 0.82)
             }
             ImmersiveVolume {
+                visible: !dock.orbit
                 // its bar fills what it is given: a fixed width, so the song keeps the room
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: false
@@ -270,6 +294,10 @@ Item {
                 Layout.maximumWidth: 96
                 spacing: 8
             }
+        }
+        Transport {
+            visible: dock.orbit
+            anchors.centerIn: parent
         }
     }
 

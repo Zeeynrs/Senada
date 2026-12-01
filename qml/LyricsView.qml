@@ -34,7 +34,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.bottom: sourceButton.top
+        anchors.bottom: footer.top
         clip: true
         model: lyrics.lines
         spacing: lv.lineGap
@@ -188,77 +188,20 @@ Item {
         }
     }
 
-    // which source the lyrics come from, and a menu to pick another one
-    LyricsSourceButton {
-        id: sourceButton
+    LyricsFooter {
+        id: footer
         anchors.left: parent.left
         anchors.leftMargin: 10
-        anchors.bottom: parent.bottom
-        visible: lv.showSource && lyrics.status !== "idle"
-        height: visible ? implicitHeight : 0
-        tint: Qt.rgba(1, 1, 1, 0.55)
-        hoverTint: "#ffffff"
-        fontSize: 13
-    }
-    Row {
-        visible: lv.showSource && lyrics.synced && lyrics.status === "ready"
-        anchors.right: karaokeBtn.left
-        anchors.rightMargin: 6
-        anchors.verticalCenter: sourceButton.verticalCenter
-        spacing: 2
-        IconButton {
-            iconName: "previous"
-            size: 13; tint: Qt.rgba(1, 1, 1, 0.6)
-            tip: I18n.t("Lyrics earlier (-0.5s)")
-            onClicked: lyrics.adjustOffset(-500)
-        }
-        AbstractButton {
-            implicitHeight: 24
-            implicitWidth: Math.max(42, lvOffsetLbl.implicitWidth + 10)
-            anchors.verticalCenter: parent.verticalCenter
-            hoverEnabled: true
-            onClicked: lyrics.resetOffset()
-            ToolTip.visible: hovered
-            ToolTip.text: I18n.t("Reset lyrics timing")
-            background: Rectangle { radius: 12; color: parent.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent" }
-            contentItem: Label {
-                id: lvOffsetLbl
-                text: (lyrics.offset === 0 ? "0.0s" : (lyrics.offset > 0 ? "+" : "") + (lyrics.offset / 1000).toFixed(1) + "s")
-                font.pixelSize: 11
-                color: lyrics.offset === 0 ? Qt.rgba(1, 1, 1, 0.65) : "#ffffff"
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-        }
-        IconButton {
-            iconName: "next"
-            size: 13; tint: Qt.rgba(1, 1, 1, 0.6)
-            tip: I18n.t("Lyrics later (+0.5s)")
-            onClicked: lyrics.adjustOffset(500)
-        }
-    }
-    // karaoke mode: the singer's voice taken out, to sing along (senada/effects.py)
-    IconButton {
-        id: karaokeBtn
-        readonly property bool on: typeof effects !== "undefined" && effects !== null && effects.karaoke
-        anchors.right: lvShareBtn.left
-        anchors.rightMargin: 4
-        anchors.verticalCenter: sourceButton.verticalCenter
-        visible: lv.showSource && lyrics.status === "ready" && typeof effects !== "undefined" && effects !== null
-        iconName: "mic"; size: 16
-        active: on
-        tint: on ? "#ffffff" : Qt.rgba(1, 1, 1, 0.55)
-        tip: on ? I18n.t("Bring the vocals back") : I18n.t("Karaoke: take the vocals out")
-        onClicked: effects.toggleKaraoke()
-    }
-    IconButton {
-        id: lvShareBtn
         anchors.right: parent.right
         anchors.rightMargin: 10
-        anchors.verticalCenter: sourceButton.verticalCenter
-        visible: lv.showSource && lyrics.status === "ready"
-        iconName: "share"; size: 16; tint: Qt.rgba(1, 1, 1, 0.55)
-        tip: I18n.t("Share lyrics as a picture")
-        onClicked: Nav.shareLyrics(-1)
+        anchors.bottom: parent.bottom
+        height: lv.showSource ? implicitHeight : 0
+        visible: height > 0
+        showKaraoke: true
+        tint: Qt.rgba(1, 1, 1, 0.7)
+        highlightTint: "#ffffff"
+        sourceHoverTint: "#ffffff"
+        hoverFill: Qt.rgba(1, 1, 1, 0.14)
+        fontSize: 13
     }
 }

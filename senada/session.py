@@ -39,7 +39,7 @@ def _share_pair(value) -> list:
 
 
 # full view styles (qml/ImmersivePlayer.qml); the first is the default
-IMMERSIVE_STYLES = ("visualizer", "vinyl", "poster", "cinema", "desk")
+IMMERSIVE_STYLES = ("visualizer", "vinyl", "poster", "orbit", "desk")
 ISLAND_DOCK_MIN, ISLAND_DOCK_MAX, ISLAND_DOCK_DEFAULT = 5, 15, 10
 # settings that are one of a few words; the first of each is the default.
 # lyrics_*: how lyrics look and move (qml/LyricLine.qml, qml/LyricsView.qml); player_bar: docked
@@ -285,9 +285,13 @@ class Session(QObject):
     # places when the window is resized; [] is their own place
     deskQueuePos = Property("QVariantList", *_place("desk_queue_pos"), notify=changed)
     deskLyricsPos = Property("QVariantList", *_place("desk_lyrics_pos"), notify=changed)
+    orbitQueuePos = Property("QVariantList", *_place("orbit_queue_pos"), notify=changed)
+    orbitLyricsPos = Property("QVariantList", *_place("orbit_lyrics_pos"), notify=changed)
     visualizerStyle = Property(str, *_setting("visualizer_style"), notify=changed)
     def _get_immersive_style(self):
         style = self.settings["immersive_style"]
+        if style == "cinema":
+            return "orbit"
         return style if style in IMMERSIVE_STYLES else IMMERSIVE_STYLES[0]  # e.g. a style that was removed
 
     def _set_immersive_style(self, value):

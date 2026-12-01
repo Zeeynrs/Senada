@@ -13,6 +13,7 @@ import QtQuick.Effects
 Item {
     id: dq
     property bool active: true
+    property bool compact: false
     property color tint: "#ff8a3d"
     property bool folded: false
     property bool mirrored: false   // on the right side of the room: it leans the other way
@@ -27,7 +28,7 @@ Item {
     // the list holds the whole queue and scrolls; the shelf is as tall as nine rows at most
     readonly property int maxShown: 9
     readonly property int rowsShown: Math.min(upcoming.length, maxShown)
-    readonly property real rowHeight: 54
+    readonly property real rowHeight: compact ? 40 : 54
     readonly property real rowGap: 2
     readonly property real listTop: (dq.s.hasTrack ? head.height + 8 + now.height : head.height) + 6
     readonly property real listNeeded: rowsShown > 0 ? rowsShown * (rowHeight + rowGap) - rowGap : 0
@@ -69,7 +70,7 @@ Item {
         objectName: "deskQueueHead"
         x: 8
         width: parent.width - 16
-        height: 54
+        height: dq.compact ? 48 : 54
         // carried by the heading; the distance is taken in the window, which this shelf's tilt
         // does not bend
         DragHandler {
@@ -104,8 +105,8 @@ Item {
         ToolTip.text: I18n.t("Drag to move, double-click to put back")
         Item {  // the next covers, stacked and fanned a little
             id: stack
-            width: 40
-            height: 44
+            width: dq.compact ? 31 : 40
+            height: dq.compact ? 36 : 44
             anchors.verticalCenter: parent.verticalCenter
             Repeater {
                 model: dq.upcoming.slice(0, 3).reverse()
@@ -113,10 +114,10 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property int fromTop: Math.min(3, dq.upcoming.length) - 1 - index
-                    x: fromTop * 4
+                    x: fromTop * (dq.compact ? 3 : 4)
                     y: 6 - fromTop * 4
-                    width: 34
-                    height: 34
+                    width: dq.compact ? 25 : 34
+                    height: width
                     radius: 5
                     rotation: -fromTop * 6
                     opacity: 1 - fromTop * 0.22
@@ -133,14 +134,18 @@ Item {
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
             Row {
+                width: parent.width
                 spacing: 4
                 Label {
+                    width: Math.min(implicitWidth, Math.max(0, parent.width - foldIcon.width - parent.spacing))
                     text: I18n.t("Continue playing")
                     color: "#ffffff"
-                    font.pixelSize: 17
+                    font.pixelSize: dq.compact ? 13 : 17
                     font.weight: Font.Bold
+                    elide: Text.ElideRight
                 }
                 Icon {
+                    id: foldIcon
                     objectName: "deskQueueFold"
                     anchors.verticalCenter: parent.verticalCenter
                     glyph: "chevron-down"
@@ -167,8 +172,8 @@ Item {
             objectName: "deskAutoplay"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: 30
-            height: 30
+            width: dq.compact ? 25 : 30
+            height: width
             radius: 14
             readonly property bool on: player ? player.autoplay : false
             color: on ? Qt.rgba(1, 1, 1, apHover.hovered ? 0.26 : 0.18) : Qt.rgba(1, 1, 1, apHover.hovered ? 0.14 : 0.06)
@@ -194,7 +199,7 @@ Item {
         id: now
         y: head.height + 8
         width: parent.width
-        height: 66
+        height: dq.compact ? 54 : 66
         visible: !!dq.s.hasTrack && !dq.folded
         RectangularShadow {
             anchors.fill: parent
@@ -227,8 +232,8 @@ Item {
             id: nowCover
             x: 9
             anchors.verticalCenter: parent.verticalCenter
-            width: 48
-            height: 48
+            width: dq.compact ? 37 : 48
+            height: width
             radius: 6
             source: dq.s.imageSmall || dq.s.image || ""
         }
@@ -242,7 +247,7 @@ Item {
                 width: parent.width
                 text: dq.s.name || ""
                 color: dq.glowInk
-                font.pixelSize: 16
+                font.pixelSize: dq.compact ? 13 : 16
                 font.weight: Font.Bold
                 elide: Text.ElideRight
             }
@@ -336,8 +341,8 @@ Item {
                 id: entryCover
                 x: 10
                 anchors.verticalCenter: parent.verticalCenter
-                width: 40
-                height: 40
+                width: dq.compact ? 31 : 40
+                height: width
                 opacity: 0.9
                 // a plain picture: drawn as soon as it is loaded however many rows there are (the
                 // rounded, shader-cut covers did not always show in a list like this), and let go
@@ -356,14 +361,14 @@ Item {
                     width: parent.width
                     text: entry.modelData.name || ""
                     color: Qt.rgba(1, 1, 1, entryHover.hovered || entry.dragged ? 1 : 0.86)
-                    font.pixelSize: 15
+                    font.pixelSize: dq.compact ? 12 : 15
                     elide: Text.ElideRight
                 }
                 Label {
                     width: parent.width
                     text: entry.modelData.artists || ""
                     color: Qt.rgba(1, 1, 1, 0.5)
-                    font.pixelSize: 13
+                    font.pixelSize: dq.compact ? 11 : 13
                     elide: Text.ElideRight
                 }
             }

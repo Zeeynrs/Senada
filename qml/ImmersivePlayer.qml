@@ -6,8 +6,7 @@ import QtQuick.Layouts
 // Full-window "now playing": the cover large on the left with the music's spectrum (bars or
 // wave) standing on the seek bar, controls and volume under it, synced lyrics, queue and
 // equalizer on the right, on the blurred cover art.
-// With the vinyl, poster, cinema or desktop full view style (wide windows) its own player
-// (VinylPlayer, PosterPlayer, CinemaPlayer, DeskPlayer) takes the place of the cover and lyrics columns.
+// In wide windows the vinyl, poster, desktop and orbit styles provide their own content.
 Item {
     id: im
     objectName: "immersive"
@@ -16,21 +15,27 @@ Item {
     readonly property var s: player ? player.state : ({})
     readonly property bool wide: width > 900
     property bool panelOpen: true
-    readonly property bool showPanel: panelOpen
+    property bool orbitPanelOpen: false
+    readonly property bool showPanel: orbitView ? orbitPanelOpen : panelOpen
     readonly property bool shown: y < height
     readonly property string fullStyle: session ? session.immersiveStyle : "visualizer"
     // a style with its own layout replaces the columns below
-    readonly property var stagedStyles: ["vinyl", "poster", "cinema", "desk"]
+    readonly property var stagedStyles: ["vinyl", "poster", "orbit", "desk"]
     readonly property bool staged: wide && stagedStyles.indexOf(fullStyle) >= 0
+    readonly property bool orbitView: staged && fullStyle === "orbit"
+    readonly property bool deskView: staged && (fullStyle === "desk" || orbitView)
     signal close()
 
+    function setPanelOpen(shown) {
+        if (orbitView) orbitPanelOpen = shown
+        else panelOpen = shown
+    }
+
     function selectPanel(name) {
-        if (panelOpen && panel === name) {
-            panelOpen = false
-        } else {
+        const shown = !showPanel || panel !== name
+        if (shown)
             panel = name
-            panelOpen = true
-        }
+        setPanelOpen(shown)
     }
 
     function toggleVisualizerStyle() {
@@ -94,13 +99,12 @@ Item {
     Loader {
         anchors.fill: parent
         active: im.staged && im.shown
-        sourceComponent: im.fullStyle === "poster" ? posterComp : im.fullStyle === "cinema" ? cinemaComp
-                       : im.fullStyle === "desk" ? deskComp : vinylComp
+        sourceComponent: im.deskView ? deskComp : im.fullStyle === "poster" ? posterComp : vinylComp
     }
     // their volume: upright along the right edge, in the middle of the space between the bars
     // (the desktop keeps its volume in its dock)
     VolumeRail {
-        visible: im.staged && im.shown && im.fullStyle !== "desk"
+        visible: im.staged && im.shown && !im.deskView
         anchors.right: parent.right
         anchors.rightMargin: 22
         y: 68 + (parent.height - 68 - 116 - height) / 2
@@ -116,18 +120,10 @@ Item {
         }
     }
     Component {
-        id: cinemaComp
-        CinemaPlayer {
-            active: im.shown
-            panel: im.panel
-            showPanel: im.showPanel
-            onCloseRequested: im.close()
-        }
-    }
-    Component {
         id: deskComp
         DeskPlayer {
             active: im.shown
+            orbit: im.orbitView
             panel: im.panel
             showPanel: im.showPanel
             onCloseRequested: im.close()
@@ -149,7 +145,7 @@ Item {
     // ========================================================================
     Item {
         id: topBar
-        visible: !(im.staged && im.fullStyle === "desk")  // the desktop has its buttons in its dock
+        visible: !im.deskView
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
@@ -228,7 +224,7 @@ Item {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: im.panelOpen = !im.panelOpen
+                        onClicked: im.setPanelOpen(!im.showPanel)
                     }
                 }
 

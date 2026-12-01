@@ -5,8 +5,8 @@ import QtQuick.Controls
 //   visualizer  the cover large, the spectrum standing on the seek bar, the lyrics beside it
 //   vinyl       a record on the left edge with its tonearm, the lyrics fanned out around it
 //   poster      the cover large, the title upright beside it, a headline and a pull quote
-//   cinema      a screen in a dark room, a wide still between black bars, a subtitle under it
 //   desk        a glowing frame, a tall clock, a shelf on the left, a cover flow and a dock
+//   orbit       a circular cover with radial controls and a fan of albums
 // Always dark, like the full view itself (it sits on the blurred cover art).
 Item {
     id: pv
@@ -38,7 +38,7 @@ Item {
     // ---- visualizer ---------------------------------------------------------------------
     Item {
         anchors.fill: parent
-        visible: ["vinyl", "poster", "cinema", "desk"].indexOf(pv.style) < 0
+        visible: ["vinyl", "poster", "orbit", "desk"].indexOf(pv.style) < 0
         readonly property real x0: pv.w * 0.12
         readonly property real side: pv.h * 0.44
 
@@ -277,67 +277,19 @@ Item {
         BottomStrip { w: pv.w; h: pv.h }
     }
 
-    // ---- cinema ---------------------------------------------------------------------------
-    Item {
-        anchors.fill: parent
-        visible: pv.style === "cinema"
-        Rectangle { anchors.fill: parent; color: "#060607" }
-        Rectangle {  // light from the screen on the room
-            x: pv.w * 0.08; y: pv.h * 0.04
-            width: pv.w * 0.84; height: pv.h * 0.74
-            radius: height * 0.3
-            opacity: 0.35
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(1, 0.55, 0.36, 0.0) }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 0.55, 0.36, 0.35) }
-                GradientStop { position: 1; color: Qt.rgba(1, 0.55, 0.36, 0.0) }
-            }
-        }
-        Rectangle {  // the 16:9 screen
-            id: cinemaScreen
-            width: pv.w * 0.7
-            height: width * 9 / 16
-            x: (pv.w - width) / 2
-            y: pv.h * 0.08
-            color: "#020203"
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.08)
-            Rectangle {  // the wide still between the bars
-                anchors.centerIn: parent
-                width: parent.width
-                height: width / 2.39
-                gradient: Gradient {
-                    GradientStop { position: 0; color: pv.warm1 }
-                    GradientStop { position: 1; color: pv.warm2 }
-                }
-                Column {  // the opening credits
-                    anchors.centerIn: parent
-                    spacing: 3
-                    Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: cinemaScreen.width * 0.36; height: 5; radius: 1; color: "#ffffff" }
-                    Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: cinemaScreen.width * 0.2; height: 3; radius: 1; color: Qt.rgba(1, 1, 1, 0.7) }
-                }
-            }
-            Rectangle {  // a subtitle in the lower bar
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - (parent.height - parent.width / 2.39) / 4 - 2
-                width: parent.width * 0.46; height: 4; radius: 1
-                color: "#ffffff"
-            }
-        }
-        BottomStrip { w: pv.w; h: pv.h }
-    }
-
     // ---- desk ---------------------------------------------------------------------------------
     Item {
+        id: desktopPreview
+        readonly property bool orbit: pv.style === "orbit"
         anchors.fill: parent
-        visible: pv.style === "desk"
+        visible: orbit || pv.style === "desk"
         Rectangle {  // the cover as the wallpaper
             anchors.fill: parent
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#1c1a20" }
-                GradientStop { position: 0.6; color: "#2b2430" }
-                GradientStop { position: 1; color: "#16151b" }
+                GradientStop { position: 0; color: desktopPreview.orbit ? "#123b39" : "#1c1a20" }
+                GradientStop { position: 0.6; color: desktopPreview.orbit ? "#111b38" : "#2b2430" }
+                GradientStop { position: 1; color: desktopPreview.orbit ? "#15505a" : "#16151b" }
             }
         }
         Rectangle {  // the glowing frame
@@ -381,7 +333,7 @@ Item {
             }
         }
         Repeater {  // the cover flow
-            model: [-2, -1, 1, 2, 0]
+            model: desktopPreview.orbit ? [] : [-2, -1, 1, 2, 0]
             Rectangle {
                 required property var modelData
                 readonly property int away: Math.abs(modelData)
@@ -405,10 +357,36 @@ Item {
                 }
             }
         }
+        Rectangle {
+            id: orbitPreview
+            visible: desktopPreview.orbit
+            width: pv.h * 0.32
+            height: width
+            x: pv.w * 0.47 - width / 2
+            y: pv.h * 0.54 - height / 2
+            radius: width / 2
+            color: pv.warm1
+            border.color: "#f8c7b0"
+            border.width: Math.max(1, pv.h * 0.035)
+            Repeater {
+                model: 5
+                Rectangle {
+                    required property int index
+                    readonly property real angle: (index - 2) * Math.PI / 8
+                    width: pv.h * 0.078
+                    height: width
+                    radius: 2
+                    x: orbitPreview.width / 2 + Math.cos(angle) * orbitPreview.width * 0.7 - width / 2
+                    y: orbitPreview.height / 2 + Math.sin(angle) * orbitPreview.width * 0.7 - height / 2
+                    rotation: angle * 180 / Math.PI
+                    color: index % 2 ? pv.warm1 : "#7696b5"
+                }
+            }
+        }
         Rectangle {  // the dock, in the middle of the bottom
             anchors.horizontalCenter: parent.horizontalCenter
             y: pv.h * 0.84
-            width: pv.w * 0.6; height: pv.h * 0.09
+            width: pv.w * (desktopPreview.orbit ? 0.48 : 0.6); height: pv.h * 0.09
             radius: height / 2
             color: Qt.rgba(0, 0, 0, 0.45)
             border.color: Qt.rgba(1, 1, 1, 0.18)

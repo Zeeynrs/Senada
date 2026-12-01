@@ -36,6 +36,8 @@ class Player(QObject):
         super().__init__()
         self.started, self.skips, self.backs, self.moves = [], [], [], []
         self.toggles = 0
+        self.artist_id = ""
+        self.contexts, self.seeks, self.volumes = [], [], []
         self._queue = [song(n) for n in range(1, 4)]
         self._autoplay = False
         self._sleep = Sleep()
@@ -60,7 +62,8 @@ class Player(QObject):
     @Property("QVariantMap", notify=stateChanged)
     def state(self):
         return {"uri": "yt:track:now", "name": "Now Song", "artists": "Now Artist", "album": "Now Album",
-                "isPlaying": True, "hasTrack": True, "durationMs": 200000, "volume": 70}
+                "isPlaying": True, "hasTrack": True, "durationMs": 200000, "volume": 70,
+                "artistId": self.artist_id}
     @Property(int, notify=positionChanged)
     def position(self): return 30000
     @Slot()
@@ -71,18 +74,24 @@ class Player(QObject):
     def back(self, n): self.backs.append(n)
     @Slot("QVariantList", int)
     def playUris(self, uris, index): self.started.append((list(uris), index))
+    @Slot(str, str)
+    def playContext(self, uri, offset): self.contexts.append(uri)
     @Slot()
     def togglePlay(self): self.toggles += 1
     @Slot(int)
-    def seek(self, ms): pass
+    def seek(self, ms): self.seeks.append(ms)
     @Slot(int)
-    def setVolume(self, v): pass
+    def setVolume(self, v): self.volumes.append(v)
 
 class Library(QObject):
     searchFinished = Signal(str, "QVariantMap")
+    loaded = Signal(str, "QVariantMap")
     def __init__(self):
         super().__init__()
         self.queries = []
+        self.pages = []
+    @Slot(str, str)
+    def load(self, kind, ident): self.pages.append((kind, ident))
     @Slot(str)
     def search(self, q):
         self.queries.append(q)
@@ -114,6 +123,7 @@ class Lyrics(QObject):
 
 class Session(QObject):
     changed = Signal()
+    immersiveStyle = fixed("orbit")
     def __init__(self):
         super().__init__()
         self._glow = True
@@ -131,6 +141,8 @@ class Session(QObject):
         self._lyrics_pos = list(pos)
         self.changed.emit()
     deskLyricsPos = Property("QVariantList", _get_lyrics_pos, _set_lyrics_pos, notify=changed)
+    orbitQueuePos = fixed([])
+    orbitLyricsPos = fixed([])
     _background = "cover"
     def _get_background(self): return self._background
     def _set_background(self, mode):
@@ -163,8 +175,11 @@ player, library, session, videos, lyrics, effects = Player(), Library(), Session
 for name, obj in (("player", player), ("library", library), ("lyrics", lyrics),
                   ("session", session), ("effects", effects), ("videos", videos)):
     engine.rootContext().setContextProperty(name, obj)
+orbit_test = len(sys.argv) > 2 and sys.argv[2] == "orbit"
+engine.setInitialProperties({"orbitStyle": orbit_test})
 problems = []
 engine.warnings.connect(lambda ws: problems.extend(w.toString() for w in ws if "/Desk" in w.url().toString()
+                                                   or "/Orbit" in w.url().toString()
                                                    or "Clock" in w.url().toString()))
 engine.load(sys.argv[1])
 assert engine.rootObjects(), "the desktop view failed to load"
@@ -174,6 +189,12 @@ def find(name):
     found = window.findChild(QObject, name)
     assert found is not None, name
     return found
+
+def visible_items(item):
+    if item.isVisible():
+        yield item
+        for child in item.childItems():
+            yield from visible_items(child)
 
 def center(item, x=None):
     return item.mapToScene(QPointF(item.width() / 2 if x is None else x, item.height() / 2)).toPoint()
@@ -574,7 +595,65 @@ def verify():
         traceback.print_exc()
         app.exit(1)
 
-QTimer.singleShot(200, verify)
+def verify_orbit():
+    try:
+        immersive = find("immersive")
+        assert not immersive.property("showPanel")
+        assert not find("deskFlow").isVisible()
+        assert find("orbitBackdrop").isVisible()
+        clock = find("deskTime")
+        assert clock.isVisible() and clock.property("pixelSize") == 168
+        assert clock.property("backdrop") == find("deskBackdrop")
+        shelf = find("deskShelf")
+        assert shelf.isVisible() and find("deskGlow").isVisible()
+        shelf_right = shelf.mapToScene(QPointF(shelf.width(), 0)).x()
+        assert shelf_right < clock.mapToScene(QPointF()).x()
+        deck = find("orbitDeck")
+        disc = find("orbitDisc")
+        assert abs(center(clock).x() - center(disc).x()) <= 1
+        middle = center(disc)
+        focus = deck.property("selected")
+        wheel(middle, -120)
+        assert deck.property("selected") != focus
+        assert player.skips == [] and player.contexts == []
+
+        player.artist_id = "artist-1"
+        player.stateChanged.emit()
+        assert library.pages == [("artist", "artist-1")], library.pages
+        albums = [{"id": f"album-{n}", "uri": f"senada:album:album-{n}", "name": f"Album {n}"}
+                  for n in range(8)]
+        library.loaded.emit("artist:old", {"albums": albums[:2]})
+        assert deck.property("entryCount") == 3
+        library.loaded.emit("artist:artist-1", {"albums": albums})
+        QTest.qWait(60)
+        assert deck.property("entryCount") == 8
+        focus = deck.property("selected")
+        wheel(middle, -120, horizontal=True)
+        selected = deck.property("selected")
+        assert selected == focus + 1 and player.contexts == []
+        QTest.qWait(300)
+        hit = next(item for item in visible_items(window.contentItem())
+                   if item.objectName() == "orbitAlbum" and item.property("entryIndex") == selected)
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, center(hit))
+        assert player.contexts == [albums[selected]["uri"]], player.contexts
+
+        seek = find("orbitSeek")
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier,
+                         center(seek) + QPoint(round(seek.property("arcRadius")), 0))
+        assert abs(player.seeks[-1] - 50000) < 1000, player.seeks
+        volume = find("orbitVolume")
+        QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier,
+                         center(volume) - QPoint(round(volume.property("arcRadius")), 0))
+        assert player.volumes[-1] == 50, player.volumes
+        assert not problems, problems
+        print("ORBIT_OK")
+        app.quit()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        app.exit(1)
+
+QTimer.singleShot(200, verify_orbit if orbit_test else verify)
 sys.exit(app.exec())
 '''
 
@@ -605,6 +684,18 @@ class DeskStyleSetting(unittest.TestCase):
         session.immersiveStyle = "desk"
         self.assertEqual(session.immersiveStyle, "desk")
         self.assertEqual(self.Session(self.Settings(), self.worker).immersiveStyle, "desk")
+
+    def test_saved_cinema_choice_opens_orbit_and_orbit_persists(self):
+        settings = self.Settings()
+        settings["immersive_style"] = "cinema"
+        session = self.Session(self.Settings(), self.worker)
+        self.assertEqual(session.immersiveStyle, "orbit")
+        session.immersiveStyle = "orbit"
+        self.assertEqual(self.Settings()["immersive_style"], "orbit")
+        session.deskQueuePos = [0.7, 0.2]
+        session.orbitQueuePos = [0.1, 0.3]
+        self.assertEqual(self.Session(self.Settings(), self.worker).deskQueuePos, [0.7, 0.2])
+        self.assertEqual(self.Session(self.Settings(), self.worker).orbitQueuePos, [0.1, 0.3])
 
     def test_glowing_frame_is_on_by_default_and_kept_when_turned_off(self):
         session = self.Session(self.Settings(), self.worker)
@@ -693,14 +784,20 @@ class PlayedSongs(unittest.TestCase):
 @unittest.skipIf(PySide6 is None, "PySide6 is not installed")
 class DeskView(unittest.TestCase):
     def test_clock_queue_cover_flow_background_glow_search_and_escape(self):
+        self.check_view("desk", "DESK_OK")
+
+    def test_orbit_draws_the_deck_and_browses_albums_without_playing(self):
+        self.check_view("orbit", "ORBIT_OK")
+
+    def check_view(self, view, expected):
         fixture = Path(__file__).parent / "qml" / "desk_smoke.qml"
         result = subprocess.run(
-            [sys.executable, "-c", SCRIPT, str(fixture)],
+            [sys.executable, "-c", SCRIPT, str(fixture), view],
             env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_QUICK_BACKEND": "software"},
             capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("DESK_OK", result.stdout)
+        self.assertIn(expected, result.stdout)
 
 
 if __name__ == "__main__":

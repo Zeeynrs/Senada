@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// The equalizer as a column of fine lines (the poster and cinema full views): a line per band
+// The equalizer as a column of fine lines: a line per band
 // and one for the tempo, the value large on the right; drag along a line, double-click resets.
 // Preset (click to go to the next one), on / off, and "keep original pitch" around them.
 ColumnLayout {

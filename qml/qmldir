@@ -4,7 +4,6 @@ AudioQuickPopup 1.0 AudioQuickPopup.qml
 Card 1.0 Card.qml
 CardGrid 1.0 CardGrid.qml
 Carousel 1.0 Carousel.qml
-CinemaPlayer 1.0 CinemaPlayer.qml
 Chip 1.0 Chip.qml
 CollectionPage 1.0 CollectionPage.qml
 Cover 1.0 Cover.qml
@@ -35,10 +34,13 @@ ImmersiveTransport 1.0 ImmersiveTransport.qml
 ImmersiveVolume 1.0 ImmersiveVolume.qml
 LibraryPage 1.0 LibraryPage.qml
 LinkLabel 1.0 LinkLabel.qml
+LyricsFooter 1.0 LyricsFooter.qml
 LyricsSourceButton 1.0 LyricsSourceButton.qml
 LyricLine 1.0 LyricLine.qml
 LyricResults 1.0 LyricResults.qml
 LyricsView 1.0 LyricsView.qml
+OrbitBackdrop 1.0 OrbitBackdrop.qml
+OrbitDeck 1.0 OrbitDeck.qml
 Main 1.0 Main.qml
 MatchPicker 1.0 MatchPicker.qml
 MiniPlayer 1.0 MiniPlayer.qml

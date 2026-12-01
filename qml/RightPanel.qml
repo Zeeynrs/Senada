@@ -228,66 +228,21 @@ Rectangle {
                     }
                 }
             }
-            // which source the lyrics come from, and a menu to pick another one
             Item {
                 id: sourceBar
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                height: lyrics.status === "idle" ? 0 : 38
+                height: footer.implicitHeight
                 visible: height > 0
+
                 Rectangle { width: parent.width; height: 1; color: Theme.line }
-                LyricsSourceButton {
-                    anchors.left: parent.left
+                LyricsFooter {
+                    id: footer
+                    anchors.fill: parent
                     anchors.leftMargin: 18
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Row {
-                    visible: lyrics.synced && lyrics.status === "ready"
-                    anchors.right: shareLyricsBtn.left
-                    anchors.rightMargin: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
-                    IconButton {
-                        iconName: "previous"
-                        size: 13; tint: Theme.dim
-                        tip: I18n.t("Lyrics earlier (-0.5s)")
-                        onClicked: lyrics.adjustOffset(-500)
-                    }
-                    AbstractButton {
-                        implicitHeight: 24
-                        implicitWidth: Math.max(40, rpOffsetLbl.implicitWidth + 10)
-                        anchors.verticalCenter: parent.verticalCenter
-                        hoverEnabled: true
-                        onClicked: lyrics.resetOffset()
-                        ToolTip.visible: hovered
-                        ToolTip.text: I18n.t("Reset lyrics timing")
-                        background: Rectangle { radius: 12; color: parent.hovered ? Theme.hover : "transparent" }
-                        contentItem: Label {
-                            id: rpOffsetLbl
-                            text: (lyrics.offset === 0 ? "0.0s" : (lyrics.offset > 0 ? "+" : "") + (lyrics.offset / 1000).toFixed(1) + "s")
-                            font.pixelSize: 11
-                            color: lyrics.offset === 0 ? Theme.dim : Theme.primary
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                    }
-                    IconButton {
-                        iconName: "next"
-                        size: 13; tint: Theme.dim
-                        tip: I18n.t("Lyrics later (+0.5s)")
-                        onClicked: lyrics.adjustOffset(500)
-                    }
-                }
-                IconButton {
-                    id: shareLyricsBtn
-                    anchors.right: parent.right
                     anchors.rightMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: lyrics.status === "ready"
-                    iconName: "share"; size: 16; tint: Theme.dim
-                    tip: I18n.t("Share lyrics as a picture")
-                    onClicked: Nav.shareLyrics(-1)
+                    minimumHeight: 38
                 }
             }
         }

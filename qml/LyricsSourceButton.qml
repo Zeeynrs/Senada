@@ -12,17 +12,23 @@ Item {
         return key === "auto" ? I18n.t("Automatic") : name
     }
 
-    implicitWidth: row.implicitWidth
-    implicitHeight: row.implicitHeight + 8
+    implicitWidth: sourceText.implicitWidth + chevron.width + row.spacing
+    implicitHeight: Math.max(sourceText.implicitHeight, chevron.height) + 8
 
     Row {
         id: row
+        width: btn.width
         anchors.verticalCenter: parent.verticalCenter
         spacing: 4
         Label {
+            id: sourceText
+            width: Math.max(0, row.width - chevron.width - row.spacing)
             anchors.verticalCenter: parent.verticalCenter
             color: hover.hovered ? btn.hoverTint : btn.tint
             font.pixelSize: btn.fontSize
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            maximumLineCount: 2
+            elide: Text.ElideRight
             text: {
                 if (lyrics.offline && lyrics.sourceName)
                     return I18n.t("Lyrics source: {name}", { name: I18n.t("{name}, saved for offline", { name: lyrics.sourceName }) })
@@ -33,6 +39,7 @@ Item {
             }
         }
         Icon {
+            id: chevron
             anchors.verticalCenter: parent.verticalCenter
             glyph: "chevron-down"
             size: btn.fontSize + 2
@@ -42,6 +49,9 @@ Item {
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: menu.popup(btn, 0, btn.height) }
+    ToolTip.visible: hover.hovered && sourceText.truncated && !menu.visible
+    ToolTip.delay: 500
+    ToolTip.text: sourceText.text
 
     NMenu {
         id: menu

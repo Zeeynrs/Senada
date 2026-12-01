@@ -89,11 +89,13 @@ DEFAULTS = {
     "device_name": "Senada",
     "visualizer": True,
     "visualizer_style": "bars",
-    "immersive_style": "visualizer",  # full view: "visualizer", "vinyl", "poster", "cinema", "desk" (see session.py)
+    "immersive_style": "visualizer",  # full view: "visualizer", "vinyl", "poster", "orbit", "desk" (see session.py)
     "desk_glow": True,  # the Desktop full view: a glowing frame with sparks around the window
     "desk_background": "cover",  # behind the Desktop full view: "cover" or "video" (see videos.py)
     "desk_queue_pos": [],  # where the Desktop full view's queue was dragged: [x, y] as shares of the room, [] = its own place
     "desk_lyrics_pos": [],  # the same for its lyrics / equalizer panel ([] = the side the queue is not on)
+    "orbit_queue_pos": [],
+    "orbit_lyrics_pos": [],
     "seek_style": "line",  # seek bars: "line", "wave", "bars", "dots" (see qml/SeekTrack.qml)
     "mini_player": True,  # small player at the top of the screen while the window is minimized
     "island_style": ISLAND_STYLES[0],

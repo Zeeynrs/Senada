@@ -11,6 +11,7 @@ Item {
     id: glow
     property color tint: "#ff8a3d"
     property bool running: true
+    property bool vivid: false
     readonly property real depth: Math.max(60, Math.min(width, height) * 0.1)
     readonly property color bright: Qt.rgba(Math.min(1, tint.r * 1.2 + 0.18), Math.min(1, tint.g * 1.2 + 0.12),
                                             Math.min(1, tint.b * 1.2 + 0.05), 1)
@@ -61,6 +62,25 @@ Item {
            width: glow.depth * 0.8; height: parent.height; across: false }
     Edge { tint: glow.tint; running: glow.running; pace: 3800; low: 0.4; x: parent.width - width
            width: glow.depth * 0.8; height: parent.height; across: false; flip: true }
+    component HotRim: Rectangle {
+        id: rim
+        property bool horizontal: true
+        property bool reverse: false
+        readonly property color pale: Qt.lighter(glow.tint, 1.67)
+        visible: glow.vivid
+        gradient: Gradient {
+            orientation: rim.horizontal ? Gradient.Vertical : Gradient.Horizontal
+            GradientStop { position: rim.reverse ? 1 : 0; color: "#fff6eb" }
+            GradientStop { position: rim.reverse ? 0.82 : 0.18; color: rim.pale }
+            GradientStop { position: rim.reverse ? 0.55 : 0.45; color: Qt.rgba(glow.tint.r, glow.tint.g, glow.tint.b, 0.38) }
+            GradientStop { position: rim.reverse ? 0 : 1; color: "transparent" }
+        }
+    }
+    readonly property real rimDepth: Math.max(13, Math.min(35, height * 0.038))
+    HotRim { width: parent.width; height: glow.rimDepth; anchors.top: parent.top }
+    HotRim { width: parent.width; height: glow.rimDepth; anchors.bottom: parent.bottom; reverse: true }
+    HotRim { width: glow.rimDepth; height: parent.height; anchors.left: parent.left; horizontal: false }
+    HotRim { width: glow.rimDepth; height: parent.height; anchors.right: parent.right; horizontal: false; reverse: true }
     // a thin bright line right at the edge
     Rectangle {
         anchors.fill: parent

@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 
-// Volume as a slim upright rail along the right edge of the vinyl, poster and cinema full views:
+// Volume as a slim upright rail along the right edge of the vinyl and poster full views:
 // the level on top, the bar in the middle (drag it or scroll anywhere on the rail), and the
 // speaker at the bottom to mute and unmute. It widens while the pointer is on it.
 Item {
