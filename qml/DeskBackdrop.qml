@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Effects
-import QtMultimedia
 
 // What is behind the Desktop full view (DeskPlayer.qml), as chosen in Settings → Player or with
 // the button over its dock:
@@ -23,7 +22,7 @@ Item {
     // "off", "loading", "none" (the song has no music video) or "playing"
     readonly property string videoState: !wantVideo ? "off"
                                        : videoFor !== uri ? "loading"
-                                       : videoUrl === "" ? "none"
+                                       : videoUrl === "" || videoLayer.status === Loader.Error ? "none"
                                        : (videoLayer.item && videoLayer.item.showing) ? "playing" : "loading"
 
     function ask() {
@@ -106,49 +105,14 @@ Item {
         id: videoLayer
         anchors.fill: parent
         active: bd.wantVideo && bd.videoFor === bd.uri && bd.videoUrl !== ""
-        sourceComponent: Item {
-            id: clip
-            objectName: "deskVideo"
-            readonly property bool showing: mp.hasVideo && mp.playbackState === MediaPlayer.PlayingState
-                                            && mp.position > 0
-            readonly property bool playing: !!bd.s.isPlaying
-            opacity: showing ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 900 } }
-
-            // where the song is; the video follows it when it is more than a moment away
-            function follow() {
-                const at = player ? player.position : 0
-                if (mp.duration > 0 && at < mp.duration && Math.abs(mp.position - at) > 1500)
-                    mp.setPosition(at)
-            }
-            onPlayingChanged: playing ? mp.play() : mp.pause()
-
-            MediaPlayer {
-                id: mp
-                source: bd.videoUrl
-                videoOutput: output
-                loops: MediaPlayer.Infinite   // no audio output: silent
-                onMediaStatusChanged: {
-                    if (mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia)
-                        clip.follow()
-                }
-                onErrorOccurred: (error, message) => {
-                    console.warn("music video:", message)
-                    bd.failed()
-                }
-            }
-            VideoOutput {
-                id: output
-                anchors.fill: parent
-                fillMode: VideoOutput.PreserveAspectCrop
-            }
-            Timer {
-                interval: 2000
-                running: clip.playing
-                repeat: true
-                onTriggered: clip.follow()
-            }
-            Component.onCompleted: if (playing) mp.play()
+        source: active ? Qt.resolvedUrl("DeskVideo.qml") : ""
+        onLoaded: {
+            item.videoUrl = Qt.binding(() => bd.videoUrl)
+            item.playing = Qt.binding(() => !!bd.s.isPlaying)
         }
+    }
+    Connections {
+        target: videoLayer.item
+        function onFailed() { bd.failed() }
     }
 }

@@ -39,9 +39,9 @@ a = Analysis(
         (str(ROOT / "qml"), "qml"),
         (str(ROOT / "data" / "senada.png"), "data"),
     ],
-    hiddenimports=collect_submodules("senada"),
+    hiddenimports=collect_submodules("senada") + ["PySide6.QtMultimedia"],
     # dbus/MPRIS is Linux-only; the rest is never used and only adds size
-    excludes=["dbus", "tkinter", "unittest", "pydoc", "PySide6.QtWidgets"],
+    excludes=["dbus", "tkinter", "unittest", "pydoc", "PySide6.QtWidgets", "PySide6.QtMultimediaWidgets"],
     noarchive=False,
 )
 

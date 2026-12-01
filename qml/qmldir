@@ -9,6 +9,7 @@ CollectionPage 1.0 CollectionPage.qml
 Cover 1.0 Cover.qml
 DevicesPopup 1.0 DevicesPopup.qml
 DeskBackdrop 1.0 DeskBackdrop.qml
+DeskVideo 1.0 DeskVideo.qml
 DeskCoverFlow 1.0 DeskCoverFlow.qml
 DeskDock 1.0 DeskDock.qml
 DeskGlow 1.0 DeskGlow.qml
