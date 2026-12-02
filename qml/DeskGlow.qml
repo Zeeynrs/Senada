@@ -12,7 +12,7 @@ Item {
     property color tint: "#ff8a3d"
     property bool running: true
     property bool vivid: false
-    readonly property real depth: Math.max(60, Math.min(width, height) * 0.1)
+    readonly property real depth: Math.max(36, Math.min(width, height) * 0.06)
     readonly property color bright: Qt.rgba(Math.min(1, tint.r * 1.2 + 0.18), Math.min(1, tint.g * 1.2 + 0.12),
                                             Math.min(1, tint.b * 1.2 + 0.05), 1)
 
@@ -76,7 +76,7 @@ Item {
             GradientStop { position: rim.reverse ? 0 : 1; color: "transparent" }
         }
     }
-    readonly property real rimDepth: Math.max(13, Math.min(35, height * 0.038))
+    readonly property real rimDepth: Math.max(8, Math.min(21, height * 0.023))
     HotRim { width: parent.width; height: glow.rimDepth; anchors.top: parent.top }
     HotRim { width: parent.width; height: glow.rimDepth; anchors.bottom: parent.bottom; reverse: true }
     HotRim { width: glow.rimDepth; height: parent.height; anchors.left: parent.left; horizontal: false }
