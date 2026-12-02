@@ -2,11 +2,14 @@
 
     python fetch_tools.py <output dir>
 
-Files that are already present are kept, so delete them to force a fresh download.
+Files that are already present are kept, so delete them to force a fresh download
+(yt-dlp.exe is re-downloaded automatically when its version differs from the pin in
+requirements-build.txt).
 mpv comes from the shinchiro builds that mpv.io links to (baseline x86_64, runs on any
 64-bit CPU) and is unpacked with 7-Zip (an installed 7z, or the official 7zr.exe, downloaded
-next to <output dir>); yt-dlp and deno (the JavaScript runtime yt-dlp needs for YouTube)
-from their own GitHub releases, checked against the published SHA-256.
+next to <output dir>); yt-dlp (matching the pinned module version) and deno (the JavaScript
+runtime yt-dlp needs for YouTube) from their own GitHub releases, checked against the
+published SHA-256.
 """
 
 import hashlib
@@ -21,9 +24,11 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+REQUIREMENTS = Path(__file__).resolve().with_name("requirements-build.txt")
 MPV_RELEASES = "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest"
 MPV_ASSET = re.compile(r"^mpv-x86_64-\d{8}-git-[0-9a-f]+\.7z$")
-YTDLP_BASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/"
+YTDLP_RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/download/{version}/"
+YTDLP_PIN = re.compile(r"^\s*yt[-_]dlp(?:\[[^\]]*\])?\s*==(?!=)\s*([^\s;#]+)", re.IGNORECASE)
 DENO_BASE = "https://github.com/denoland/deno/releases/latest/download/"
 DENO_ZIP = "deno-x86_64-pc-windows-msvc.zip"
 SEVENZR_URL = "https://www.7-zip.org/a/7zr.exe"  # standalone 7-Zip console extractor
@@ -81,21 +86,47 @@ def fetch_mpv(out: Path) -> None:
         print(f"mpv siap ({asset['name']})")
 
 
-def fetch_ytdlp(out: Path) -> None:
+def pinned_ytdlp_version(requirements: Path = REQUIREMENTS) -> str:
+    """Return the exact yt-dlp version pinned in requirements-build.txt."""
+    for line in requirements.read_text(encoding="utf-8-sig").splitlines():
+        m = YTDLP_PIN.match(line)
+        if m:
+            return m.group(1)
+    raise ValueError(f"Versi yt-dlp yang dipin tidak ditemukan di {requirements}")
+
+
+def _ytdlp_version(exe: Path) -> str:
+    try:
+        res = subprocess.run([str(exe), "--version"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    lines = (res.stdout or "").strip().splitlines()
+    return lines[0].strip() if res.returncode == 0 and lines else ""
+
+
+def fetch_ytdlp(out: Path, requirements: Path = REQUIREMENTS) -> None:
+    try:
+        version = pinned_ytdlp_version(requirements)
+    except (OSError, ValueError) as e:
+        sys.exit(str(e))
     dest = out / "yt-dlp.exe"
     if dest.is_file():
-        print("yt-dlp.exe sudah ada, dilewati")
-        return
-    with urllib.request.urlopen(_request(YTDLP_BASE + "SHA2-256SUMS"), timeout=60) as res:
+        cached = _ytdlp_version(dest)
+        if cached == version:
+            print(f"yt-dlp.exe {version} sudah ada, dilewati")
+            return
+        print(f"yt-dlp.exe versi {cached or 'tidak dikenal'} berbeda dari {version}, mengunduh ulang")
+    base = YTDLP_RELEASE.format(version=version)
+    with urllib.request.urlopen(_request(base + "SHA2-256SUMS"), timeout=60) as res:
         sums = dict(line.split()[::-1] for line in res.read().decode().splitlines() if line.strip())
     tmp = dest.with_suffix(".part")
-    _download(YTDLP_BASE + "yt-dlp.exe", tmp)
+    _download(base + "yt-dlp.exe", tmp)
     digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
     if sums.get("yt-dlp.exe") != digest:
         tmp.unlink()
         sys.exit("Checksum yt-dlp.exe tidak cocok, unduhan dibatalkan")
     tmp.replace(dest)
-    print("yt-dlp siap (checksum cocok)")
+    print(f"yt-dlp {version} siap (checksum cocok)")
 
 
 def fetch_deno(out: Path) -> None:
