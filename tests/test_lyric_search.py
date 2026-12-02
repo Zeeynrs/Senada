@@ -105,6 +105,22 @@ class MatchLyrics(unittest.TestCase):
         lyrics = {"synced": True, "lines": [{"t": 3000, "text": "我爱你中国"}]}
         self.assertEqual(ls.match_lyrics("爱你中国", lyrics)["timeMs"], 3000)
 
+    def test_missing_short_words_can_rule_out_a_song_before_typo_checks(self):
+        with mock.patch.object(ls, "_within", wraps=ls._within) as distance:
+            self.assertIsNone(ls.match_lyrics("fought to go by me", SONG))
+        distance.assert_not_called()
+
+    def test_all_the_words_can_have_typos(self):
+        found = ls.match_lyrics("faught landslida", {
+            "lines": [{"text": "Caught landslide"}],
+        })
+        self.assertEqual((found["score"], shown(found["lineSegments"])), (0.8, "[Caught landslide]"))
+
+    def test_ascii_and_unicode_normalization_give_the_same_match(self):
+        query = "CAUGHT in a landslde no escpe"
+        with_unicode = {**SONG, "lines": [*SONG["lines"], {"text": "…"}]}
+        self.assertEqual(ls.match_lyrics(query, SONG), ls.match_lyrics(query, with_unicode))
+
 
 @unittest.skipIf(ls is None, "PySide6 is not installed")
 class Rank(unittest.TestCase):
@@ -144,6 +160,24 @@ class LocalLyrics(unittest.TestCase):
         self.assertEqual(found[0]["track"]["uri"], "local:file:/m/q.flac")
         self.assertTrue(found[0]["local"])
         self.assertEqual(found[0]["timeMs"], 12500)
+
+    def test_local_lyrics_reuse_tokens_and_use_the_current_timing_and_text(self):
+        song = track("Cache test", "Queen", "local:file:/m/cache.flac")
+        data = {"synced": True, "lines": [{"t": 1000, "text": "Open your eyes"}]}
+        first = ls.match_lyrics("open your eyes", data)
+        self.assertEqual(ls.search_local("open your eyes", [(song, data, "file")])[0]["timeMs"], first["timeMs"])
+
+        data = {"synced": True, "lines": [{"t": 2000, "text": "Open your eyes"}]}
+        with mock.patch.object(ls, "_PreparedLyrics", wraps=ls._PreparedLyrics) as prepare:
+            found, = ls.search_local("open your eyes", [(song, data, "file")])
+        self.assertEqual(found["timeMs"], 2000)
+        self.assertEqual(found["lineSegments"], first["lineSegments"])
+        prepare.assert_not_called()
+
+        data["lines"][0]["text"] = "Close your eyes"
+        self.assertEqual(ls.search_local("open your eyes please", [(song, data, "file")]), [])
+        found, = ls.search_local("close your eyes", [(song, data, "file")])
+        self.assertEqual(shown(found["lineSegments"]), "[Close your eyes]")
 
     def test_downloads_local_files_and_songs_played_lately_are_searched(self):
         with tempfile.TemporaryDirectory() as folder:

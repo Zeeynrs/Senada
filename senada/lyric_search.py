@@ -22,6 +22,8 @@ import os
 import re
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+from itertools import chain
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
@@ -46,6 +48,9 @@ RESOLVE_AT_ONCE = 2     # matches to YouTube Music running at the same time
 ORIGINS = ("download", "file", "recent", "lrclib", "netease", "ytmusic")  # ties: this order wins
 
 APOSTROPHES = re.compile(r"['’`]")
+ASCII_LYRIC_CHARS = str.maketrans({chr(c): " " for c in range(128)
+                                  if not (chr(c).isalnum() or chr(c).isspace() or c == ord("_"))}
+                                 | {"'": None, "`": None})
 QUOTED = re.compile(r'^\s*["“”„«‘’\'](.+?)["“”»‘’\']\s*$', re.S)
 LINK = re.compile(r"https?://|www\.|\w\.(?:com|net|org|ly|be)/", re.I)
 SPACE = re.compile(r"(\s+)")
@@ -61,6 +66,8 @@ def normalize(text: str) -> str:
 
 
 def words(text: str) -> list[str]:
+    if text and text.isascii():
+        return text.lower().translate(ASCII_LYRIC_CHARS).split()
     return normalize(text).split()
 
 
@@ -89,41 +96,70 @@ def _close(typed: str, word: str) -> float:
     """1 for the same word, TYPO_WEIGHT for a small typo in a longer one, else 0."""
     if typed == word:
         return 1.0
-    if min(len(typed), len(word)) < 4 or (typed[0] != word[0] and typed[-1] != word[-1]):
+    limit = 2 if len(typed) >= 8 else 1
+    if min(len(typed), len(word)) < 4 or abs(len(typed) - len(word)) > limit:
         return 0.0
-    return TYPO_WEIGHT if _within(typed, word, 2 if len(typed) >= 8 else 1) else 0.0
+    if typed[0] != word[0] and typed[-1] != word[-1]:
+        return 0.0
+    return TYPO_WEIGHT if _within(typed, word, limit) else 0.0
 
 
-def _best(typed: str, pool) -> float:
-    if typed in pool:
-        return 1.0
-    return max((_close(typed, w) for w in pool), default=0.0)
+class _PreparedLyrics:
+    def __init__(self, texts: tuple[str, ...]):
+        combined = "\n".join(texts)
+        if combined.isascii() and combined.count("\n") == len(texts) - 1:
+            # Translate a whole song when its line breaks only come from the join.
+            lines = combined.lower().translate(ASCII_LYRIC_CHARS).split("\n")
+        else:
+            lines = [normalize(text) for text in texts]
+        self.tokens = [(i, line) for i, text in enumerate(lines) if (line := text.split())]
+        flat = list(chain.from_iterable(line for _, line in self.tokens))
+        self.pool = set(flat)
+        self.joined = " ".join(flat)
 
 
-def _window_score(query: list[str], joined: str, window: list[str]) -> tuple[float, list[int]]:
+@lru_cache(maxsize=8192)
+def _prepare_lyrics(texts: tuple[str, ...]) -> _PreparedLyrics:
+    """The searchable words, shared even when the same lyrics are read back as a new dict."""
+    return _PreparedLyrics(texts)
+
+
+@lru_cache(maxsize=16384)
+def _word_matches(query: tuple[str, ...], word: str) -> int:
+    """One bit for each position in the query that this word can match."""
+    return sum(1 << i for i, q in enumerate(query) if _close(q, word))
+
+
+def _coverage(query: tuple[str, ...], pool: set[str], covered: int) -> float:
+    """How much of the query is present in any order, with exact words counting for more."""
+    return sum(1.0 if q in pool else TYPO_WEIGHT if covered & (1 << i) else 0.0
+               for i, q in enumerate(query)) / len(query)
+
+
+def _window_score(query: tuple[str, ...], joined: str, window: list[str],
+                  masks: dict[str, int], covered: int) -> tuple[float, list[int]]:
     """(0..1, positions of the words that matched) for the words typed against a run of lyrics."""
     text = " ".join(window)
-    if f" {joined} " in f" {text} ":  # the line, word for word
-        start = f" {text} ".index(f" {joined} ")
+    start = f" {text} ".find(f" {joined} ")
+    if start >= 0:  # the line, word for word
         first = text[:start].count(" ") if start else 0
         return 1.0, list(range(first, first + len(query)))
-    if len(query) == 1 or " " not in joined:
+    if len(query) == 1:
         # one word, or a script written without spaces (Chinese, Japanese): a part of a word
         if joined in text:
             return 0.95, [j for j, w in enumerate(window) if joined in w or w in joined]
     pos, ordered, hits = 0, 0.0, []
-    for q in query:  # the words in the order typed
+    for i, q in enumerate(query):  # the words in the order typed
+        bit = 1 << i
         for j in range(pos, len(window)):
-            weight = _close(q, window[j])
-            if weight:
-                ordered += weight
+            word = window[j]
+            if masks.get(word, 0) & bit:
+                ordered += 1.0 if q == word else TYPO_WEIGHT
                 hits.append(j)
                 pos = j + 1
                 break
-    pool = set(window)
-    covered = sum(_best(q, pool) for q in query) / len(query)  # the words in any order
     gaps = sum(1 for a, b in zip(hits, hits[1:]) if b - a > 1)
-    score = 0.5 * covered + 0.5 * ordered / len(query) - min(0.2, 0.05 * gaps)
+    score = 0.5 * _coverage(query, set(window), covered) + 0.5 * ordered / len(query) - min(0.2, 0.05 * gaps)
     return min(0.99, max(0.0, score)), hits
 
 
@@ -155,27 +191,63 @@ def match_lyrics(query: str, data: dict | None) -> dict | None:
     {"score", "line", "lineSegments", "context", "contextSegments", "contextAfter", "timeMs"}.
     The context is the line after the one found (before it, for the last line); timeMs is -1
     when the lyrics are not synced."""
-    typed = words(query)
+    typed = tuple(words(query))
     if not typed or not data:
         return None
-    joined = " ".join(typed)
-    lines = [l for l in data.get("lines") or [] if words(l.get("text", ""))]
-    tokens = [words(l["text"]) for l in lines]
-    if not lines:
+    return _match_lyrics(typed, " ".join(typed), data)
+
+
+def _match_lyrics(typed: tuple[str, ...], joined: str, data: dict) -> dict | None:
+    raw = tuple(data.get("lines") or ())
+    prepared = _prepare_lyrics(tuple(line.get("text") or "" for line in raw))
+    pool = prepared.pool
+    if not pool:
         return None
-    pool = {w for t in tokens for w in t}
-    if joined not in " ".join(" ".join(t) for t in tokens) and \
-            sum(_best(q, pool) for q in typed) / len(typed) < MIN_SCORE:
-        return None  # not even the words are in the song
+    count = len(typed)
+    exact = sum(q in pool for q in typed)
+    # The typed phrase can start or end inside a word.
+    needs_typos = exact / count < MIN_SCORE and joined not in prepared.joined
+    if needs_typos:
+        missing_long = sum(q not in pool for q in typed if len(q) >= 4)
+        possible = (exact + TYPO_WEIGHT * missing_long) / count
+        if round(possible, 3) < MIN_SCORE:
+            return None  # even allowing typos, too few of the words can be in the song
+
+    masks = {word: mask for word in pool if (mask := _word_matches(typed, word))}
+    if needs_typos:
+        covered = 0
+        for mask in masks.values():
+            covered |= mask
+        if _coverage(typed, pool, covered) < MIN_SCORE:
+            return None  # not even the words are in the song
+
+    line_masks = []
+    tokens = prepared.tokens
+    for _, line in tokens:
+        covered = 0
+        for word in line:
+            covered |= masks.get(word, 0)
+        line_masks.append(covered)
+
     best = None  # (score, -spread, line index, hits as (line, word))
-    for i in range(len(lines)):
+    min_hits = (MIN_SCORE - 0.001) * count  # leave room for rounding the score
+    min_words = count + 2
+    last = len(tokens) - 1
+    for i, (_, first) in enumerate(tokens):
+        k, covered, size = i, line_masks[i], len(first)
+        while size < min_words and k < last and k - i < WINDOW_LINES - 1:
+            k += 1
+            covered |= line_masks[k]
+            size += len(tokens[k][1])
+        # Even giving typos full credit, too few words are in this window.
+        if count > 1 and covered.bit_count() < min_hits:
+            continue
         window, owner = [], []
-        for k in range(i, min(len(lines), i + WINDOW_LINES)):
-            window += tokens[k]
-            owner += [(k, n) for n in range(len(tokens[k]))]
-            if len(window) >= len(typed) + 2:
-                break
-        score, hits = _window_score(typed, joined, window)
+        for j in range(i, k + 1):
+            line = tokens[j][1]
+            window += line
+            owner += [(j, n) for n in range(len(line))]
+        score, hits = _window_score(typed, joined, window, masks, covered)
         if not hits:
             continue
         where = [owner[h] for h in hits]
@@ -187,14 +259,15 @@ def match_lyrics(query: str, data: dict | None) -> dict | None:
     if best is None or best[0][0] < MIN_SCORE:
         return None
     (score, _spread, _), i, where = best
-    after = i + 1 < len(lines)
+    after = i + 1 < len(tokens)
     ctx = i + 1 if after else i - 1
     on = lambda k: {n for line, n in where if line == k}  # noqa: E731
     synced = bool(data.get("synced"))
-    return {"score": score, "line": lines[i]["text"], "lineSegments": segments(lines[i]["text"], on(i)),
-            "context": lines[ctx]["text"] if 0 <= ctx < len(lines) and ctx != i else "",
-            "contextSegments": segments(lines[ctx]["text"], on(ctx)) if 0 <= ctx < len(lines) and ctx != i else [],
-            "contextAfter": after, "timeMs": int(lines[i].get("t", 0)) if synced else -1}
+    line = raw[tokens[i][0]]
+    context = raw[tokens[ctx][0]]["text"] if 0 <= ctx < len(tokens) else ""
+    return {"score": score, "line": line["text"], "lineSegments": segments(line["text"], on(i)),
+            "context": context, "contextSegments": segments(context, on(ctx)) if context else [],
+            "contextAfter": after, "timeMs": int(line.get("t", 0)) if synced else -1}
 
 
 def same_cut(a_ms: int, b_ms: int) -> bool:
@@ -279,9 +352,13 @@ def rank(hits: list[dict], limit: int = MAX_RESULTS) -> list[dict]:
 
 def search_local(query: str, entries) -> list[dict]:
     """Results among (track, lyrics, origin) Senada has on this computer."""
+    typed = tuple(words(query))
+    if not typed:
+        return []
+    joined = " ".join(typed)
     out = []
     for track, data, origin in entries:
-        found = match_lyrics(query, data)
+        found = _match_lyrics(typed, joined, data) if data else None
         if found:
             out.append(make_hit(track, data, found, origin, playable=True))
     return out
