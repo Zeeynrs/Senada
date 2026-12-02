@@ -241,8 +241,15 @@ class AudioEngine(QObject):
         self._skipping = False   # playing through a silence at SKIP_SPEED
         self._speed = 1.0
         self._keep_pitch = True
-        self._audio_device = "auto"
+        self._audio_device = "auto"  # the output the user picked (Senada's audio menu)
         self._audio_devices: list[dict] = []
+        # mpv's own device names, once it has listed them (None: not yet). A picked output that is
+        # not among them (headphones unplugged, a monitor's speakers off, new drivers) would make
+        # every song fail: mpv uses the system default until it is back.
+        self._present_devices: set[str] | None = None
+        self._mpv_device = "auto"  # what mpv was told to use
+        self._now_url, self._now_start = "", 0  # the file playing, to start again on another output
+        self._device_retry = ""  # that file was started again once already
         self._quality = "best"
 
         self.sock = QLocalSocket(self)
@@ -382,7 +389,10 @@ class AudioEngine(QObject):
                     # (an older mpv answers with an error, which is ignored)
                     ["set_property", "media-controls", False]):
             self._send_command(cmd)
-        if self._audio_device and self._audio_device != "auto":
+        # a new mpv knows nothing of the output yet: tell it once it has listed the devices
+        self._mpv_device, self._present_devices = "auto", None
+        if self._audio_device != "auto":
+            self._mpv_device = self._audio_device
             self._send_command(["set_property", "audio-device", self._audio_device])
         # a new mpv (first start, or started again) has none of the effects yet
         self._eq_built = self._af_built = False
@@ -459,17 +469,19 @@ class AudioEngine(QObject):
             elif name == f"af-metadata/{SILENCE_LABEL}":
                 self._on_silence(data)
             elif name == "audio-device-list" and isinstance(data, list):
+                self._present_devices = {str(d.get("name") or "") for d in data if isinstance(d, dict)}
                 self._audio_devices = filter_audio_devices(data, self._audio_device)
+                self._apply_audio_device()
                 self.audioDevicesChanged.emit(list(self._audio_devices))
             elif name == "audio-device" and data:
-                self._audio_device = str(data)
-                self.audioDeviceChanged.emit(self._audio_device)
+                self.audioDeviceChanged.emit(str(data))
 
         elif event == "end-file":
             self._end_skip()  # a silence at the end of a song is no reason to rush the next one
             reason = msg.get("reason")
             if reason == "eof" and self._queued:
                 # mpv is already starting the queued file: playback goes on without a gap
+                self._now_url, self._now_start = self._queued, self._queued_start
                 self._advanced, self._queued = self._queued, ""
                 self._duration_ms = 0  # the next file reports its own
                 self.trackEnded.emit()
@@ -479,8 +491,11 @@ class AudioEngine(QObject):
                 if reason == "eof":
                     self.trackEnded.emit()
             elif reason == "error":
-                logger.info("mpv could not play the file (%s)", msg.get("file_error", "unknown error"))
+                error = msg.get("file_error", "unknown error")
+                logger.info("mpv could not play the file (%s)", error)
                 self._advanced = self._queued = ""
+                if self._retry_on_default_output(str(error)):
+                    return
                 self.loadFailed.emit()
 
         elif event == "playback-restart":  # a file started (or a seek finished)
@@ -544,6 +559,8 @@ class AudioEngine(QObject):
             self._apply_filters()  # between songs a rebuilt filter is not heard
         # not the stream address itself: it is long and carries this network's IP address
         logger.info("play %s", "direct stream" if "googlevideo.com/" in url else url)
+        self._now_url, self._now_start = url, max(0, int(start_ms))
+        self._device_retry = ""
         self._send_command(self._loadfile(url, "replace", int(start_ms)))
         self._send_command(["set_property", "pause", False])
 
@@ -583,7 +600,41 @@ class AudioEngine(QObject):
     def set_audio_device(self, device_id: str):
         dev = str(device_id or "auto").strip() or "auto"
         self._audio_device = dev
+        self._mpv_device = ""  # picked just now: tell mpv even when it seems to know
+        self._apply_audio_device()
+
+    def _output_for_mpv(self) -> str:
+        """The picked output while it is there, else the system default."""
+        dev = self._audio_device
+        if dev == "auto" or self._present_devices is None or dev in self._present_devices:
+            return dev
+        return "auto"
+
+    def _apply_audio_device(self):
+        dev = self._output_for_mpv()
+        if dev == self._mpv_device:
+            return
+        if dev != self._audio_device:
+            logger.info("audio output %s is not there: playing on the system default", self._audio_device)
+        elif self._mpv_device == "auto" and dev != "auto":
+            logger.info("audio output %s is back", dev)
+        self._mpv_device = dev
         self._send_command(["set_property", "audio-device", dev])
+
+    def _retry_on_default_output(self, error: str) -> bool:
+        """The picked output would not open (gone without mpv noticing yet): play the same file
+        again on the system default rather than giving up on the song. True when it does."""
+        if ("audio output" not in error or self._mpv_device in ("auto", "")
+                or not self._now_url or self._device_retry == self._now_url):
+            return False
+        logger.info("audio output %s would not open: playing on the system default", self._mpv_device)
+        self._mpv_device = "auto"
+        self._present_devices = set()  # until mpv lists its devices again
+        self._device_retry = self._now_url
+        self._send_command(["set_property", "audio-device", "auto"])
+        self._send_command(self._loadfile(self._now_url, "replace", self._now_start))
+        self._send_command(["set_property", "pause", False])
+        return True
 
     def probe_audio_devices(self) -> list[dict]:
         if self._audio_devices:

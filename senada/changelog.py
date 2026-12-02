@@ -10,8 +10,20 @@ CHANGELOG = [
     {
         "version": "next",
         "date": "",
-        "en": {"new": [], "fixed": []},
-        "id": {"new": [], "fixed": []},
+        "en": {
+            "new": [],
+            "fixed": [
+                "Songs no longer fail one after another when the audio output picked in Senada is gone (headphones "
+                "unplugged, a monitor's speakers off): the music plays on the system default until it is back.",
+            ],
+        },
+        "id": {
+            "new": [],
+            "fixed": [
+                "Lagu tidak lagi gagal satu per satu saat perangkat audio yang dipilih di Senada tidak ada (headset "
+                "dicabut, speaker monitor mati): musik diputar di perangkat default sistem sampai perangkat itu kembali.",
+            ],
+        },
     },
     {
         "version": "1.2.5",
