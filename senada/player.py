@@ -517,9 +517,13 @@ class Player(QObject):
             elif uri != self._prefetched:  # only one lookup per track
                 self._prefetched = uri
                 self.engine.queue_next("")
-                self.worker.run(lambda: self._resolve(track),
-                                lambda found: self._apply_match(track, found[0]),
-                                lambda e: None)
+
+                def on_prefetched(found):
+                    self._apply_match(track, found[0])
+                    if found[1]:
+                        self._prefetch_next()  # hand the ready stream to mpv without waiting for the next tick
+
+                self.worker.run(lambda: self._resolve(track), on_prefetched, lambda e: None)
         if self._music_videos is not None:
             self._music_videos.prefetch(track)
 
@@ -527,6 +531,8 @@ class Player(QObject):
 
     def start(self):
         self.refreshDevices()
+        if hasattr(self.streams, "warm"):
+            self.worker.run(self.streams.warm, None, lambda _e: None)
 
     def on_system_resume(self):
         # Playback can be paused intentionally. Defer the reset until playback is requested.
@@ -721,6 +727,7 @@ class Player(QObject):
             video_id = self.downloads.video_id_for(track["uri"]) if self.downloads is not None else ""
             self._started = (token, video_id)  # a music file of your own has none
             self._engine_play(local)
+            self._prefetch_next()
             return
 
         # Resolve stream URL and play (imported tracks are matched to a YouTube Music upload first)
@@ -744,6 +751,7 @@ class Player(QObject):
                     self.streams.forget(info["v"])
                     url = watch_url(info["v"])  # slower: mpv's yt-dlp hook looks the stream up
                 self._engine_play(url)
+                self._prefetch_next()
             else:
                 if imports.is_imported(track.get("uri")):
                     self.trackMatched.emit(track["uri"], {"matchScore": 0})  # shows the "pick a version" mark

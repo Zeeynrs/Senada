@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct,
                                                  StringTable, VarFileInfo, VarStruct,
                                                  VSVersionInfo)
@@ -38,8 +38,12 @@ a = Analysis(
     datas=[
         (str(ROOT / "qml"), "qml"),
         (str(ROOT / "data" / "senada.png"), "data"),
-    ],
-    hiddenimports=collect_submodules("senada") + ["PySide6.QtMultimedia"],
+    ] + collect_data_files("yt_dlp", includes=["**/*.js"]) + collect_data_files("yt_dlp_ejs", includes=["**/*.js"]),
+    hiddenimports=(
+        collect_submodules("senada")
+        + collect_submodules("yt_dlp", filter=lambda name: not name.startswith("yt_dlp.__pyinstaller"))
+        + ["PySide6.QtMultimedia"]
+    ),
     # dbus/MPRIS is Linux-only; the rest is never used and only adds size
     excludes=["dbus", "tkinter", "unittest", "pydoc", "PySide6.QtWidgets", "PySide6.QtMultimediaWidgets"],
     noarchive=False,
