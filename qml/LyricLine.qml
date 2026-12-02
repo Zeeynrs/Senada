@@ -10,7 +10,8 @@ import QtQuick.Effects
 // where a source has them). The karaoke fill moves smoothly inside the letters, with a soft
 // edge, instead of a letter at a time. Its words can also move (Theme.lyricsWord): "rise" lifts
 // each word a little as it is sung, "pop" swells the word being sung. Used by the lyric lists:
-// the side panel, the visualizer full view and the open mini player.
+// the side panel, the visualizer full view and the open mini player. In a duet each line takes
+// the side of who sings it.
 Label {
     id: ll
     // { t: start in ms, text, words?: [{ t, d, text }], end?: when its singing is about over } (senada/lyrics.py)
@@ -36,6 +37,9 @@ Label {
     property bool playing: typeof player !== "undefined" && player ? !!player.state.isPlaying : true
 
     readonly property string plain: (line && line.text) || "♪"
+    // a duet (senada/lyrics.py with_duet_sides): the lead voice on the left, the other on the
+    // right, the lines sung together in the middle; otherwise as Settings says
+    readonly property string side: (line && line.side) || ""
     readonly property var words: (line && line.words) || []
     readonly property bool karaoke: Theme.lyricsHighlight === "karaoke" && current && synced
 
@@ -325,7 +329,9 @@ Label {
     color: karaoke ? (wordFx ? "transparent" : unsungColor) : current ? activeColor : past ? pastColor : restColor
     font.pixelSize: Math.round(baseSize * Theme.lyricsScale)
     font.family: Theme.lyricsSerif ? "Georgia" : Qt.application.font.family
-    horizontalAlignment: Theme.lyricsCentered ? Text.AlignHCenter : Text.AlignLeft
+    horizontalAlignment: side === "end" ? Text.AlignRight
+                         : side === "center" || (side === "" && Theme.lyricsCentered) ? Text.AlignHCenter
+                         : Text.AlignLeft
 
     // glow: a soft light of the accent (white without one) around the sung line
     layer.enabled: Theme.lyricsHighlight === "glow" && current && synced

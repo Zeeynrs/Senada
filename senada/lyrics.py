@@ -98,6 +98,59 @@ def with_line_ends(lines: list[dict]) -> list[dict]:
     return out
 
 
+# ---- duets ----------------------------------------------------------------------
+# A line may say who sings it, its "voice": "v1", "v2", … (BetterLyrics), or all of them together
+# (GROUP_VOICE). When two or more sing a song, the lyrics are laid out like a conversation, as in
+# Senada Mobile: the lead voice on the left, the other on the right, the lines they sing
+# together in the middle.
+
+XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
+LEAD_VOICE, GROUP_VOICE = "v1", "v1000"
+# KuGou and NetEase begin a line of a duet with who sings it: 男 a man, 女 a woman, 合 both
+CN_VOICE = re.compile(r"^\s*(男|女|合唱|合)\s*[:：]\s*(?=\S)")
+CN_VOICES = {"男": LEAD_VOICE, "女": "v2", "合": GROUP_VOICE, "合唱": GROUP_VOICE}
+
+
+def take_cn_voice(line: dict) -> dict:
+    """A line from KuGou or NetEase that starts with who sings it ("男：", "女：", "合："): that
+    taken off its text (and its words) and kept as its "voice"; any other line as it is."""
+    words = line.get("words") or []
+    said = "".join(w["text"] for w in words) if words else line["text"]
+    m = CN_VOICE.match(said)
+    if not m:
+        return line
+    out = {**line, "voice": CN_VOICES[m[1]]}
+    if not words:
+        out["text"] = said[m.end():].strip()
+        return out
+    cut, kept = m.end(), []
+    for w in words:
+        if cut >= len(w["text"]):
+            cut -= len(w["text"])
+            continue
+        kept.append({**w, "text": w["text"][cut:]} if cut else w)
+        cut = 0
+    kept[0] = {**kept[0], "text": kept[0]["text"].lstrip()}
+    out["words"] = kept
+    out["text"] = "".join(w["text"] for w in kept).strip()
+    return out
+
+
+def with_duet_sides(lines: list[dict]) -> list[dict]:
+    """The lines of a song two or more voices sing, each given its "side": "start" (the lead
+    voice, v1 where there is one), "end" (the others) or "center" (sung together); a line that
+    does not say who sings it goes with the lead voice. With one voice, the lines as they are."""
+    voices = list(dict.fromkeys(l.get("voice") or LEAD_VOICE for l in lines if l["text"].strip()))
+    if len(voices) < 2:
+        return lines
+    lead = LEAD_VOICE if LEAD_VOICE in voices else voices[0]
+
+    def side(voice):
+        return "center" if voice == GROUP_VOICE else "start" if voice == lead else "end"
+
+    return [{**l, "side": side(l.get("voice") or lead)} for l in lines]
+
+
 def _plain(text: str):
     return {"synced": False, "lines": [{"t": 0, "text": l} for l in text.strip().splitlines()]}
 
@@ -144,6 +197,7 @@ def fetch_lrclib(track: dict):
 # ---- BetterLyrics (TTML) ----------------------------------------------------------
 
 TT = "{http://www.w3.org/ns/ttml}"
+TTM = "{http://www.w3.org/ns/ttml#metadata}"
 ITUNES = "{http://music.apple.com/lyric-ttml-internal}"
 TTML_TIME = re.compile(r"^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)s?$")
 
@@ -202,6 +256,10 @@ def parse_ttml(ttml: str):
         for text in tr.iter(ITUNES + "text"):
             extra.setdefault(text.get("for"), {})["trans"] = " ".join("".join(text.itertext()).split())
         break
+    # who sings each line (ttm:agent, on the line or on the part around it): "v1", "v2", …; a
+    # group of them (all singing together) is GROUP_VOICE
+    groups = {a.get(XML_ID) for a in root.iter(TTM + "agent") if (a.get("type") or "").lower() == "group"}
+    part_voice = {p: div.get(TTM + "agent") for div in root.iter(TT + "div") for p in div.iter(TT + "p")}
     lines = []
     for p in root.iter(TT + "p"):
         start = ttml_ms(p.get("begin"))
@@ -210,6 +268,9 @@ def parse_ttml(ttml: str):
         line = {"t": start if start is not None else 0, "text": text.strip()}
         if words:
             line["words"] = words
+        voice = (p.get(TTM + "agent") or part_voice.get(p) or "").strip()
+        if voice:
+            line["voice"] = GROUP_VOICE if voice in groups else voice
         line.update({k: v for k, v in extra.get(p.get(ITUNES + "key"), {}).items() if v})
         lines.append(line)
     synced = timing in ("word", "line") and any(l["t"] for l in lines)
@@ -262,13 +323,16 @@ def parse_krc(text: str, track: dict | None = None):
             continue
         start = int(m.group(1))
         words = [{"t": start + int(o), "d": int(d), "text": w} for o, d, w in KRC_WORD.findall(m.group(3)) if w]
-        line_text = "".join(w["text"] for w in words).strip()
+        if not words:
+            continue
+        line = take_cn_voice({"t": start, "text": "".join(w["text"] for w in words).strip(), "words": words})
+        line_text = line["text"]
         if not line_text or KUGOU_CREDIT.search(line_text):
             continue
         if not lines and title and " - " in line_text and title in matching.normalize(line_text):
             continue  # "Title - Artist" before the song starts
-        words[-1]["text"] = words[-1]["text"].rstrip()
-        lines.append({"t": start, "text": line_text, "words": words})
+        line["words"][-1] = {**line["words"][-1], "text": line["words"][-1]["text"].rstrip()}
+        lines.append(line)
     lines.sort(key=lambda l: l["t"])
     return {"synced": bool(lines), "lines": lines}
 
@@ -388,9 +452,10 @@ def parse_yrc(text: str) -> list[dict]:
             continue
         words[0] = {**words[0], "text": words[0]["text"].lstrip()}
         words[-1] = {**words[-1], "text": words[-1]["text"].rstrip()}
-        line = "".join(w["text"] for w in words)
-        if line and not CREDIT_RE.match(line):
-            lines.append({"t": int(m[1]), "text": line, "words": [w for w in words if w["text"]]})
+        line = take_cn_voice({"t": int(m[1]), "text": "".join(w["text"] for w in words),
+                              "words": [w for w in words if w["text"]]})
+        if line["text"] and not CREDIT_RE.match(line["text"]):
+            lines.append(line)
     lines.sort(key=lambda l: l["t"])
     return lines
 
@@ -415,7 +480,7 @@ def fetch_netease(track: dict):
         timed = parse_yrc((data.get("yrc") or {}).get("lyric") or "")
         if timed:
             return {"synced": True, "lines": timed}
-        lines = [l for l in parse_lrc(text) if not CREDIT_RE.match(l["text"])]
+        lines = [l for l in map(take_cn_voice, parse_lrc(text)) if not CREDIT_RE.match(l["text"])]
         if lines:
             return {"synced": True, "lines": lines}
         if text.strip() and not LRC_LINE.search(text):
@@ -752,7 +817,8 @@ class Lyrics(QObject):
         if key != self._key:
             return
         self._synced = data.get("synced", False)
-        self._raw = with_line_ends(data.get("lines", [])) if self._synced else data.get("lines", [])
+        lines = with_duet_sides(data.get("lines", []))
+        self._raw = with_line_ends(lines) if self._synced else lines
         self._times = [l["t"] for l in self._raw]
         self._from = data.get("source", "") if self._raw else ""
         self._offline = bool(data.get("offline")) and bool(self._raw)

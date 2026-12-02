@@ -223,7 +223,7 @@ Rectangle {
                             position: start >= 0 ? lyrics.position : 0
                             color: Theme.accentInk
                             dotSize: 8
-                            alignment: Theme.lyricsCentered ? Qt.AlignHCenter : Qt.AlignLeft
+                            alignment: lyricRow.horizontalAlignment
                         }
                     }
                 }

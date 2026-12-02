@@ -12,7 +12,7 @@ Item {
     property real position: 0       // where the song is (lyrics.position), ms
     property color color: "#ffffff"
     property real dotSize: 10
-    property int alignment: Qt.AlignLeft   // Qt.AlignLeft or Qt.AlignHCenter
+    property int alignment: Qt.AlignLeft   // Qt.AlignLeft, Qt.AlignHCenter or Qt.AlignRight
 
     readonly property int minBreakMs: 3500
     readonly property int afterMs: 300     // the line's last word fades out first
@@ -45,9 +45,11 @@ Item {
         id: shape
         width: dotRow.width
         height: dotRow.height
-        x: dots.alignment === Qt.AlignHCenter ? (dots.width - width) / 2 : 0
+        x: dots.alignment === Qt.AlignHCenter ? (dots.width - width) / 2
+           : dots.alignment === Qt.AlignRight ? dots.width - width : 0
         anchors.verticalCenter: parent.verticalCenter
-        transformOrigin: dots.alignment === Qt.AlignHCenter ? Item.Center : Item.Left
+        transformOrigin: dots.alignment === Qt.AlignHCenter ? Item.Center
+                         : dots.alignment === Qt.AlignRight ? Item.Right : Item.Left
         scale: dots.active ? 1 : 0.4
         opacity: dots.active ? 1 : 0
         Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }

@@ -114,7 +114,8 @@ Item {
             LyricLine {
                 id: lineLabel
                 x: 10
-                transformOrigin: Theme.lyricsCentered ? Item.Center : Item.Left
+                transformOrigin: horizontalAlignment === Text.AlignHCenter ? Item.Center
+                                 : horizontalAlignment === Text.AlignRight ? Item.Right : Item.Left
                 scale: row.isCurrent && !row.inBreak ? 1.04 : 1.0
                 Behavior on scale { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
@@ -159,7 +160,7 @@ Item {
                 end: lineLabel.nextT
                 position: start >= 0 ? lyrics.position : 0
                 dotSize: lv.dotSize
-                alignment: Theme.lyricsCentered ? Qt.AlignHCenter : Qt.AlignLeft
+                alignment: lineLabel.horizontalAlignment
             }
 
             HoverHandler { cursorShape: lyrics.synced ? Qt.PointingHandCursor : Qt.ArrowCursor }
