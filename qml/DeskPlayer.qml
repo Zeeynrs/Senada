@@ -173,13 +173,16 @@ Item {
     readonly property real shelfHomeY: Math.max(0, Math.min(shelfBottom, Math.round(orbit
             ? orbitShelfTop : coverTop - flow.cardHeight * 0.376)))
     readonly property real shelfH: Math.min(shelfBottom - shelfHomeY, shelf.implicitHeight)
+    // Dragged, the queue may go down to the dock (like the lyrics), not only as far as its home
+    // bottom: it keeps its height while carried and is shortened only when left near the dock.
+    readonly property real shelfFloor: Math.max(0, dockTop - 12)
     DeskPlacement {
         id: shelfPlace
         readonly property real rightEdge: dp.orbit ? dp.orbitShelfRight : dp.coverLeft - dp.panelGap
         home: Qt.point(Math.round(Math.max(0, rightEdge - dp.projectedWidth(dp.shelfW))),
                        dp.shelfHomeY)
         roomWidth: Math.max(0, dp.width - dp.shelfW)
-        roomHeight: dp.shelfBottom - dp.shelfH
+        roomHeight: Math.max(0, dp.shelfFloor - Math.min(180, dp.shelfH))
         holding: shelf.holding
         saved: session ? (dp.orbit ? session.orbitQueuePos : session.deskQueuePos) : []
         onSave: (place) => {
@@ -194,7 +197,7 @@ Item {
         x: shelfPlace.place.x
         y: shelfPlace.place.y
         width: dp.shelfW
-        height: dp.shelfH
+        height: Math.min(dp.shelfH, Math.max(0, dp.shelfFloor - shelfPlace.rest.y))
         // Keep the shelf behind the album cards throughout the drag.
         z: dp.frontPanel === shelf ? 0.5 : 0
         active: dp.active

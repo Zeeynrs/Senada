@@ -319,7 +319,7 @@ def verify():
         assert find("deskSidePanel").height() == 816, find("deskSidePanel").height()
         assert abs(queue.height() - (9 * 56 - 2)) <= 1, queue.height()
         window.resize(1280, 800)
-        session.deskQueuePos = [0.52, 0.5]
+        session.deskQueuePos = [0.52, 0.3]
         QTest.qWait(50)
         assert queue.property("count") == 24 and shelf.height() > short_h
         assert 0 < queue.height() <= 9 * 56
@@ -420,6 +420,18 @@ def verify():
         QTest.qWait(100)
         assert [round(v, 3) for v in session.deskQueuePos] == [1.0, 0.0], session.deskQueuePos
         assert abs(shelf.x() + shelf.width() - window.width()) < 2 and shelf.y() == 0, (shelf.x(), shelf.y())
+        # and far down it goes as low as the dock, not only as far as its home bottom, shortened there
+        full_h = shelf.height()
+        c = head.mapToScene(QPointF(30, head.height() / 2))
+        QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(c.x()), int(c.y())))
+        for i in range(1, 13):
+            QTest.mouseMove(window, QPoint(int(c.x()), int(c.y() + 2000 * i / 12)), 15)
+        QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(c.x()), int(c.y() + 2000)), 15)
+        QTest.qWait(100)
+        assert round(session.deskQueuePos[1], 3) == 1.0, session.deskQueuePos
+        floor = find("deskDock").mapToScene(QPointF()).y() - 12
+        assert shelf.y() > shelf_home[1] and abs(shelf.y() + shelf.height() - floor) <= 1, (shelf.y(), shelf.height())
+        assert 0 < shelf.height() < full_h, (shelf.height(), full_h)
         # a double-click puts the queue back even when the lyrics are elsewhere
         session.deskLyricsPos = [0.2, 0.4]
         double_click(center(head, 30))
