@@ -13,7 +13,8 @@ Item {
     readonly property var s: player ? player.state : ({})
     readonly property string uri: s.uri || ""
     readonly property bool hasVideos: typeof videos !== "undefined" && videos !== null
-    readonly property bool wantVideo: active && mode === "video" && !!s.hasTrack && hasVideos
+    property bool ready: false        // a cached answer can arrive during ask()
+    readonly property bool wantVideo: ready && active && mode === "video" && !!s.hasTrack && hasVideos
 
     property string asked: ""       // the song whose video was asked for
     property string videoFor: ""    // the song the address below is for
@@ -28,6 +29,7 @@ Item {
     function ask() {
         if (!wantVideo || asked === uri) return
         asked = uri
+        videoFor = ""  // unload the old video before request can answer from the cache
         videos.request(s)
     }
     function failed() {
@@ -40,15 +42,19 @@ Item {
         ask()
     }
     onUriChanged: ask()
-    onWantVideoChanged: ask()
-    Component.onCompleted: ask()
+    onWantVideoChanged: {
+        ask()
+        if (hasVideos) videos.setPrefetchEnabled(wantVideo)
+    }
+    Component.onCompleted: ready = true
+    Component.onDestruction: if (hasVideos) videos.setPrefetchEnabled(false)
 
     Connections {
         target: bd.hasVideos ? videos : null
         function onFound(uri, url) {
             if (uri !== bd.uri) return
-            bd.videoFor = uri
             bd.videoUrl = url
+            bd.videoFor = uri
         }
     }
 

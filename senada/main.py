@@ -96,7 +96,8 @@ def main():
     resolver = AudioResolver()
     downloads = Downloads(resolver)
     catalog.downloads = downloads
-    player = Player(worker, audio_engine, resolver, settings, store, catalog, downloads)
+    music_videos = MusicVideos(worker)  # behind the Desktop and Orbit full views
+    player = Player(worker, audio_engine, resolver, settings, store, catalog, downloads, music_videos=music_videos)
     localfiles = LocalFiles(settings)       # music folders on this computer
     catalog.localfiles = player.localfiles = localfiles
     localfiles.toast.connect(session.toast)
@@ -112,14 +113,14 @@ def main():
 
     session.languageChanged.connect(on_language)
 
-    def on_cache_cleared():  # Settings → Clear cache: pages and lyrics are fetched afresh too
+    def on_cache_cleared():  # Settings → Clear cache: these lookups are redone too
         catalog.clear()
         lyrics.clear_cache()
+        music_videos.clear_cache()
     session.changed.connect(player.applyAudioSettings)
     lyrics = Lyrics(player, worker, settings, downloads)
     lyrics.localfiles = localfiles
     lyric_search = LyricSearch(worker, player, resolver, downloads, localfiles, lyrics, store)  # Search → Lyrics
-    music_videos = MusicVideos(worker)  # behind the Desktop full view
     lyric_search.toast.connect(session.toast)
     effects = AudioEffects(settings, audio_engine)
     discord = DiscordPresence(player, settings, effects)

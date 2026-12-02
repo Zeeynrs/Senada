@@ -15,6 +15,7 @@ CHANGELOG = [
             "fixed": [
                 "Songs no longer fail one after another when the audio output picked in Senada is gone (headphones "
                 "unplugged, a monitor's speakers off): the music plays on the system default until it is back.",
+                "Desktop and Orbit get the next song's music video ready ahead of time so it appears sooner.",
             ],
         },
         "id": {
@@ -22,6 +23,7 @@ CHANGELOG = [
             "fixed": [
                 "Lagu tidak lagi gagal satu per satu saat perangkat audio yang dipilih di Senada tidak ada (headset "
                 "dicabut, speaker monitor mati): musik diputar di perangkat default sistem sampai perangkat itu kembali.",
+                "Desktop dan Orbit menyiapkan video musik lagu berikutnya lebih awal agar tampil lebih cepat.",
             ],
         },
     },

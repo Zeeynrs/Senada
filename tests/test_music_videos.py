@@ -59,6 +59,9 @@ class FakeStreams:
         self.asked.append(video_id)
         return f"https://video/{video_id}"
 
+    def cached(self, video_id):
+        return None
+
 
 class Lookup(unittest.TestCase):
     def setUp(self):
@@ -70,7 +73,7 @@ class Lookup(unittest.TestCase):
             return list(self.results)
 
         self.streams = FakeStreams()
-        self.mv = videos.MusicVideos(SyncWorker(), streams=self.streams, search=search)
+        self.mv = videos.MusicVideos(SyncWorker(), streams=self.streams, search=search, cache_file=None)
         self.got = []
         self.mv.found.connect(lambda uri, url: self.got.append((uri, url)))
 
@@ -111,7 +114,7 @@ class Lookup(unittest.TestCase):
         def broken(query, videos=False):
             raise OSError("offline")
 
-        mv = videos.MusicVideos(SyncWorker(), streams=self.streams, search=broken)
+        mv = videos.MusicVideos(SyncWorker(), streams=self.streams, search=broken, cache_file=None)
         got = []
         mv.found.connect(lambda uri, url: got.append((uri, url)))
         mv.request(SONG)

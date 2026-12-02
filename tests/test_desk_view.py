@@ -36,6 +36,7 @@ class Player(QObject):
         super().__init__()
         self.started, self.skips, self.backs, self.moves = [], [], [], []
         self.toggles = 0
+        self.current_uri = "yt:track:now"
         self.artist_id = ""
         self.contexts, self.seeks, self.volumes = [], [], []
         self._queue = [song(n) for n in range(1, 4)]
@@ -61,7 +62,7 @@ class Player(QObject):
     def sleep(self): return self._sleep
     @Property("QVariantMap", notify=stateChanged)
     def state(self):
-        return {"uri": "yt:track:now", "name": "Now Song", "artists": "Now Artist", "album": "Now Album",
+        return {"uri": self.current_uri, "name": "Now Song", "artists": "Now Artist", "album": "Now Album",
                 "isPlaying": True, "hasTrack": True, "durationMs": 200000, "volume": 70,
                 "artistId": self.artist_id}
     @Property(int, notify=positionChanged)
@@ -160,8 +161,16 @@ class Videos(QObject):
     def __init__(self):
         super().__init__()
         self.requests = []
+        self.prefetch_enabled = False
+        self.cached = {}
     @Slot("QVariantMap")
-    def request(self, track): self.requests.append(track["uri"])
+    def request(self, track):
+        uri = track["uri"]
+        self.requests.append(uri)
+        if uri in self.cached:
+            self.found.emit(uri, self.cached[uri])
+    @Slot(bool)
+    def setPrefetchEnabled(self, enabled): self.prefetch_enabled = enabled
 
 class Effects(QObject):
     changed = Signal()
@@ -529,11 +538,13 @@ def verify():
         # the background: the cover until the music video is chosen, with the camera button over the dock
         backdrop = find("deskBackdrop")
         assert backdrop.property("videoState") == "off" and videos.requests == []
+        assert not videos.prefetch_enabled
         camera = find("deskVideoButton")
         c = camera.mapToScene(QPointF(camera.width() / 2, camera.height() / 2))
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(c.x()), int(c.y())))
         QTest.qWait(20)
         assert session.deskBackground == "video", session.deskBackground
+        assert videos.prefetch_enabled
         assert videos.requests == ["yt:track:now"], videos.requests
         assert backdrop.property("videoState") == "loading"
         videos.found.emit("yt:track:other", "file:///elsewhere.mp4")   # an answer for another song
@@ -562,9 +573,23 @@ def verify():
                 break
         assert backdrop.property("videoState") == "none", backdrop.property("videoState")
         assert len(videos.requests) == 3, videos.requests
+        backdrop.setProperty("active", False)
+        assert not videos.prefetch_enabled
+        backdrop.setProperty("active", True)
+        assert videos.prefetch_enabled
         session.deskBackground = "cover"
         QTest.qWait(20)
         assert backdrop.property("videoState") == "off"
+        assert not videos.prefetch_enabled
+
+        # a cached answer can arrive before request() returns, including for a new song
+        videos.cached["yt:track:warmed"] = ""
+        session.deskBackground = "video"
+        player.current_uri = "yt:track:warmed"
+        player.stateChanged.emit()
+        assert videos.requests[-1] == "yt:track:warmed", videos.requests
+        assert backdrop.property("videoState") == "none"
+        session.deskBackground = "cover"
 
         # the glowing frame follows its setting, and only moves while it shows
         glow = find("deskGlow")

@@ -82,9 +82,10 @@ class Player(QObject):
     partModeChanged = Signal()  # a part started or ended, favorite parts mode, loop, the start mark
 
     def __init__(self, worker, engine: AudioEngine, resolver: AudioResolver, settings, store, catalog,
-                 downloads=None, parent=None):
+                 downloads=None, parent=None, *, music_videos=None):
         super().__init__(parent)
         self.downloads = downloads  # songs saved for offline: played from the file, no internet needed
+        self._music_videos = music_videos
         self.store = store
         self.catalog = catalog
         self.worker = worker
@@ -141,6 +142,8 @@ class Player(QObject):
         self._sleep = SleepTimer(engine, lambda: self._state.get("volume", 80),
                                  lambda: bool(self._state.get("isPlaying")), self)
         self._sleep.changed.connect(self._prefetch_next)  # "after this song" takes the queued song back out
+        if music_videos is not None:
+            music_videos.prefetchEnabled.connect(self._prefetch_next)
         self._devices = [{
             "id": "local",
             "name": "Senada (Lokal)",
@@ -506,17 +509,19 @@ class Player(QObject):
         local = self._local_file(uri)
         if local:
             self._queue_next(local, track)
-            return
-        video_id = (self.resolver.cached(uri) or {}).get("v") or (uri.split(":", 2)[2] if uri.startswith("yt:track:") else "")
-        url = self.streams.cached(video_id) if video_id else None
-        if url:
-            self._queue_next(url, track)
-        elif uri != self._prefetched:  # only one lookup per track
-            self._prefetched = uri
-            self.engine.queue_next("")
-            self.worker.run(lambda: self._resolve(track),
-                            lambda found: self._apply_match(track, found[0]),
-                            lambda e: None)
+        else:
+            video_id = (self.resolver.cached(uri) or {}).get("v") or (uri.split(":", 2)[2] if uri.startswith("yt:track:") else "")
+            url = self.streams.cached(video_id) if video_id else None
+            if url:
+                self._queue_next(url, track)
+            elif uri != self._prefetched:  # only one lookup per track
+                self._prefetched = uri
+                self.engine.queue_next("")
+                self.worker.run(lambda: self._resolve(track),
+                                lambda found: self._apply_match(track, found[0]),
+                                lambda e: None)
+        if self._music_videos is not None:
+            self._music_videos.prefetch(track)
 
     # ---- controls -------------------------------------------------------
 

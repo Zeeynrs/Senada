@@ -18,8 +18,9 @@ import logging
 from PySide6.QtCore import QObject, Signal, Slot
 
 from . import matching, ytmusic
+from .config import CACHE_DIR, read_json, write_private
 from .lru import BoundedCache
-from .streams import StreamResolver
+from .streams import StreamError, StreamResolver
 
 logger = logging.getLogger("senada.videos")
 
@@ -30,6 +31,7 @@ MIN_ARTIST = 0.7        # how closely its artist must be the song's (0..1)
 OFFICIAL_POINTS = 2.0   # an official music video before an upload of the artist
 LENGTH_WEIGHT = 1.0     # points lost per song length of difference in length
 IDS_KEPT = 300          # songs whose video (or lack of one) is remembered
+VIDEO_IDS_FILE = CACHE_DIR / "music_videos.json"
 
 
 def _length_gap(song_ms: int, video_ms: int) -> float:
@@ -73,44 +75,114 @@ class MusicVideos(QObject):
     """Looks up the music video of a song off the UI thread; `found` gives its stream address."""
 
     found = Signal(str, str)  # song uri, video stream address ("" when there is no video to show)
+    prefetchEnabled = Signal()  # look at the queue as soon as the video background opens
 
-    def __init__(self, worker, streams=None, search=ytmusic.search_tracks):
+    def __init__(self, worker, streams=None, search=ytmusic.search_tracks, *, cache_file=VIDEO_IDS_FILE):
         super().__init__()
         self.worker = worker
         self.streams = streams or VideoStreams()
         self._search = search
+        self._cache_file = cache_file
+        self._cache_generation = 0  # work started before Clear cache must not write it back
         self._ids = BoundedCache(IDS_KEPT)  # song uri -> video id ("" when it has none)
+        if cache_file is not None:
+            saved = read_json(cache_file)
+            if isinstance(saved, dict):
+                entries = [(uri, vid) for uri, vid in saved.items() if isinstance(vid, str)]
+                self._ids.put_many(entries[-IDS_KEPT:])
+        self._pending = {}  # song uri -> whether to show the result once it is ready
+        self._prefetch_enabled = False
+        self._prefetched = ""  # next song already looked up (Player checks on each position update)
 
-    def _video_id(self, track: dict) -> str:
-        uri = track.get("uri") or ""
+    def _known_id(self, uri: str, track: dict) -> str | None:
         if track.get("videoType") == OFFICIAL and uri.startswith("yt:track:"):
             return uri.split(":", 2)[2]  # the music video itself is playing
-        known = self._ids.get(uri)
-        if known is not None:
-            return known
-        found = pick(track, self._search(matching.search_query(track), videos=True))
-        self._ids[uri] = found
-        return found
+        return self._ids.get(uri)
+
+    def clear_cache(self):
+        self._cache_generation += 1
+        self._ids.clear()
+        if self._cache_file is not None:
+            try:
+                self._cache_file.unlink(missing_ok=True)
+            except OSError as e:
+                logger.warning("could not clear the music video cache: %s", e)
+
+    @Slot(bool)
+    def setPrefetchEnabled(self, enabled):
+        if self._prefetch_enabled == enabled:
+            return
+        self._prefetch_enabled = enabled
+        self._prefetched = ""
+        if enabled:
+            self.prefetchEnabled.emit()
+
+    def prefetch(self, track):
+        if not self._prefetch_enabled:
+            return
+        uri = track.get("uri") or ""
+        if uri and uri != self._prefetched:
+            self._prefetched = uri
+            self._lookup(uri, track, show=False)
 
     @Slot("QVariantMap")
     def request(self, track):
         uri = (track or {}).get("uri") or ""
-        if not uri:
+        if uri:
+            if self._prefetched == uri:
+                self._prefetched = ""
+            self._lookup(uri, track, show=True)
+
+    def _lookup(self, uri, track, *, show):
+        if uri in self._pending:
+            if show:
+                self._pending[uri] = True
             return
         if not track.get("name") or not track.get("artists"):
-            self.found.emit(uri, "")  # e.g. a music file of your own without tags: nothing to look for
+            if show:
+                self.found.emit(uri, "")  # e.g. a music file of your own without tags: nothing to look for
             return
 
+        known = self._known_id(uri, track)
+        if known is not None:
+            url = self.streams.cached(known) if known else ""
+            if url is not None:
+                if show:
+                    self.found.emit(uri, url)
+                return
+
+        generation = self._cache_generation
+        self._pending[uri] = show
+        track = dict(track)
+
         def fetch():
-            video_id = self._video_id(track)
+            video_id = known
+            if video_id is None:
+                video_id = pick(track, self._search(matching.search_query(track), videos=True))
             if not video_id:
                 logger.info("no music video for %s", uri)
-                return ""
+                return "", ""
             logger.info("music video for %s: %s", uri, video_id)
-            return self.streams.resolve(video_id)
+            try:
+                return video_id, self.streams.resolve(video_id)
+            except StreamError as e:
+                logger.info("no music video for %s: %s", uri, e)
+                return video_id, ""
+
+        def done(result):
+            video_id, url = result
+            if known is None and video_id is not None and generation == self._cache_generation:
+                self._ids[uri] = video_id
+                if self._cache_file is not None:
+                    try:
+                        write_private(self._cache_file, dict(reversed(self._ids.items())))
+                    except OSError as e:
+                        logger.warning("could not save the music video cache: %s", e)
+            if self._pending.pop(uri):
+                self.found.emit(uri, url or "")
 
         def failed(error):
             logger.info("no music video for %s: %s", uri, error)
-            self.found.emit(uri, "")
+            done((None, ""))
 
-        self.worker.run(fetch, lambda url: self.found.emit(uri, url or ""), failed)
+        self.worker.run(fetch, done, failed)
