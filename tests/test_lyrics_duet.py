@@ -65,15 +65,32 @@ class Sides(unittest.TestCase):
         self.assertEqual([l["side"] for l in lines], ["start", "end", "center", "start"])
 
     def test_one_voice_keeps_the_lines_as_they_are(self):
-        lines = [{"t": 0, "text": "a", "voice": "v2"}, {"t": 1, "text": "b"}, {"t": 2, "text": ""}]
-        self.assertEqual(lyrics.with_duet_sides(lines[1:]), lines[1:])
-        self.assertEqual([l["side"] for l in lyrics.with_duet_sides(lines)], ["end", "start", "start"])
+        lines = [{"t": 0, "text": "a", "voice": "v2"}, {"t": 1, "text": "b", "voice": "v2"},
+                 {"t": 2, "text": "c"}, {"t": 3, "text": "d"}, {"t": 4, "text": ""}]
+        self.assertEqual(lyrics.with_duet_sides(lines[2:]), lines[2:])
+        self.assertEqual([l["side"] for l in lyrics.with_duet_sides(lines)], ["end", "end", "start", "start", "start"])
         self.assertEqual(lyrics.with_duet_sides([{"t": 0, "text": "a", "voice": "v2"}, {"t": 1, "text": ""}]),
                          [{"t": 0, "text": "a", "voice": "v2"}, {"t": 1, "text": ""}])
 
+    def test_a_single_line_voice_does_not_make_a_duet(self):
+        solo_with_stray = [
+            {"t": 0, "text": "credit", "voice": "v1"},
+            {"t": 1, "text": "verse one", "voice": "v2"},
+            {"t": 2, "text": "verse two", "voice": "v2"},
+        ]
+        self.assertEqual(lyrics.with_duet_sides(solo_with_stray), solo_with_stray)
+        # GROUP_VOICE is exempt so a single chorus line still centers against a lead voice
+        with_chorus = [
+            {"t": 0, "text": "verse one", "voice": "v1"},
+            {"t": 1, "text": "verse two", "voice": "v1"},
+            {"t": 2, "text": "together", "voice": lyrics.GROUP_VOICE},
+        ]
+        self.assertEqual([l["side"] for l in lyrics.with_duet_sides(with_chorus)], ["start", "start", "center"])
+
     def test_without_v1_the_first_voice_leads(self):
-        lines = [{"t": 0, "text": "a", "voice": "v2"}, {"t": 1, "text": "b", "voice": "v3"}]
-        self.assertEqual([l["side"] for l in lyrics.with_duet_sides(lines)], ["start", "end"])
+        lines = [{"t": 0, "text": "a", "voice": "v2"}, {"t": 1, "text": "b", "voice": "v2"},
+                 {"t": 2, "text": "c", "voice": "v3"}, {"t": 3, "text": "d", "voice": "v3"}]
+        self.assertEqual([l["side"] for l in lyrics.with_duet_sides(lines)], ["start", "start", "end", "end"])
 
 
 SIDE_SCRIPT = r'''

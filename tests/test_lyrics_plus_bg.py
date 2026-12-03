@@ -103,6 +103,142 @@ REAL_LYRICSPLUS_FIXTURE = {
 }
 
 
+# Trimmed from a real LyricsPlus v2 response for "晴天" (周杰伦, QQ Music source)
+REAL_QINGTIAN_FIXTURE = {
+    "type": "Word",
+    "metadata": {
+        "source": "QQ Music",
+        "songWriters": [],
+        "leadingSilence": "0.000",
+        "agents": {
+            "voice1": {"type": "person", "name": "合声编写", "alias": "v1"},
+            "voice2": {"type": "person", "name": "贝斯", "alias": "v2"},
+            "voice3": {"type": "person", "name": "鼓", "alias": "v3"},
+            "voice4": {"type": "person", "name": "录音助理", "alias": "v4"},
+            "voice5": {"type": "person", "name": "录音工程", "alias": "v5"},
+            "voice6": {"type": "person", "name": "混音工程", "alias": "v6"},
+        },
+    },
+    "lyrics": [
+        {
+            "time": 14905,
+            "duration": 843,
+            "text": "周杰伦",
+            "syllabus": [
+                {"time": 14905, "duration": 281, "text": "周"},
+                {"time": 15186, "duration": 281, "text": "杰"},
+                {"time": 15467, "duration": 281, "text": "伦"},
+            ],
+            "element": {"key": "", "singer": "v1", "songPartIndex": 0},
+        },
+        {
+            "time": 19125,
+            "duration": 1125,
+            "text": "陈任佑",
+            "syllabus": [
+                {"time": 19125, "duration": 375, "text": "陈"},
+                {"time": 19500, "duration": 375, "text": "任"},
+                {"time": 19875, "duration": 375, "text": "佑"},
+            ],
+            "element": {"key": "", "singer": "v2", "songPartIndex": 0},
+        },
+        {
+            "time": 21154,
+            "duration": 1356,
+            "text": "陈柏州",
+            "syllabus": [
+                {"time": 21154, "duration": 452, "text": "陈"},
+                {"time": 21606, "duration": 452, "text": "柏"},
+                {"time": 22058, "duration": 452, "text": "州"},
+            ],
+            "element": {"key": "", "singer": "v3", "songPartIndex": 0},
+        },
+        {
+            "time": 23915,
+            "duration": 843,
+            "text": "刘勇志",
+            "syllabus": [
+                {"time": 23915, "duration": 281, "text": "刘"},
+                {"time": 24196, "duration": 281, "text": "勇"},
+                {"time": 24477, "duration": 281, "text": "志"},
+            ],
+            "element": {"key": "", "singer": "v4", "songPartIndex": 0},
+        },
+        {
+            "time": 25625,
+            "duration": 1384,
+            "text": "杨瑞代（Alfa Studio）",
+            "syllabus": [
+                {"time": 25625, "duration": 173, "text": "杨"},
+                {"time": 25798, "duration": 173, "text": "瑞"},
+                {"time": 25971, "duration": 173, "text": "代"},
+                {"time": 26144, "duration": 173, "text": "（"},
+                {"time": 26317, "duration": 173, "text": "Alfa"},
+                {"time": 26490, "duration": 173, "text": " "},
+                {"time": 26663, "duration": 173, "text": "Studio"},
+                {"time": 26836, "duration": 173, "text": "）"},
+            ],
+            "element": {"key": "", "singer": "v5", "songPartIndex": 0},
+        },
+        {
+            "time": 27635,
+            "duration": 1625,
+            "text": "杨大纬（杨大纬录音工作室）",
+            "syllabus": [
+                {"time": 27635, "duration": 125, "text": "杨"},
+                {"time": 27760, "duration": 125, "text": "大"},
+                {"time": 27885, "duration": 125, "text": "纬"},
+            ],
+            "element": {"key": "", "singer": "v6", "songPartIndex": 0},
+        },
+        {
+            "time": 29264,
+            "duration": 3446,
+            "text": "故事的小黄花",
+            "syllabus": [
+                {"time": 29264, "duration": 390, "text": "故"},
+                {"time": 29654, "duration": 392, "text": "事"},
+                {"time": 30046, "duration": 448, "text": "的"},
+                {"time": 30494, "duration": 922, "text": "小"},
+                {"time": 31416, "duration": 374, "text": "黄"},
+                {"time": 31790, "duration": 504, "text": "花"},
+            ],
+            "element": {"key": "", "singer": "v6", "songPartIndex": 0},
+        },
+        {
+            "time": 32710,
+            "duration": 3537,
+            "text": "从出生那年就飘着",
+            "syllabus": [
+                {"time": 32710, "duration": 452, "text": "从"},
+                {"time": 33162, "duration": 380, "text": "出"},
+                {"time": 33542, "duration": 537, "text": "生"},
+                {"time": 34079, "duration": 482, "text": "那"},
+                {"time": 34561, "duration": 183, "text": "年"},
+                {"time": 34744, "duration": 271, "text": "就"},
+                {"time": 35015, "duration": 392, "text": "飘"},
+                {"time": 35407, "duration": 434, "text": "着"},
+            ],
+            "element": {"key": "", "singer": "v6", "songPartIndex": 0},
+        },
+        {
+            "time": 36247,
+            "duration": 3505,
+            "text": "童年的荡秋千",
+            "syllabus": [
+                {"time": 36247, "duration": 456, "text": "童"},
+                {"time": 36703, "duration": 425, "text": "年"},
+                {"time": 37128, "duration": 440, "text": "的"},
+                {"time": 37568, "duration": 856, "text": "荡"},
+                {"time": 38424, "duration": 392, "text": "秋"},
+                {"time": 38816, "duration": 535, "text": "千"},
+            ],
+            "element": {"key": "", "singer": "v6", "songPartIndex": 0},
+        },
+    ],
+}
+
+
 class _FakeResponse:
     def __init__(self, payload: str, status: int = 200):
         self._data = payload.encode("utf-8")
@@ -176,14 +312,65 @@ class LyricsPlusParsing(unittest.TestCase):
                 },
             },
             "lyrics": [
-                {"time": 1000, "duration": 1000, "text": "Lead", "element": {"singer": "v1"}},
-                {"time": 2000, "duration": 1000, "text": "Other", "element": {"singer": "v2"}},
-                {"time": 3000, "duration": 1000, "text": "Chorus", "element": {"singer": "v3"}},
+                {"time": 1000, "duration": 1000, "text": "Lead 1", "element": {"singer": "v1"}},
+                {"time": 2000, "duration": 1000, "text": "Lead 2", "element": {"singer": "v1"}},
+                {"time": 3000, "duration": 1000, "text": "Other 1", "element": {"singer": "v2"}},
+                {"time": 4000, "duration": 1000, "text": "Other 2", "element": {"singer": "v2"}},
+                {"time": 5000, "duration": 1000, "text": "Chorus", "element": {"singer": "v3"}},
             ],
         }
         lines = lyrics_plus.parse_lyrics_plus(data)["lines"]
-        self.assertEqual([l["voice"] for l in lines], ["v1", "v2", lyrics.GROUP_VOICE])
-        self.assertEqual([l["side"] for l in lyrics.with_duet_sides(lines)], ["start", "end", "center"])
+        self.assertEqual([l["voice"] for l in lines], ["v1", "v1", "v2", "v2", lyrics.GROUP_VOICE])
+        self.assertEqual([l["side"] for l in lyrics.with_duet_sides(lines)],
+                         ["start", "start", "end", "end", "center"])
+
+    def test_qq_credit_agents_are_dropped_and_solo_song_gets_no_duet_sides(self):
+        parsed = lyrics_plus.parse_lyrics_plus(REAL_QINGTIAN_FIXTURE)
+        self.assertIsNotNone(parsed)
+        lines = lyrics.with_duet_sides(parsed["lines"])
+        self.assertEqual([l["text"] for l in lines], ["故事的小黄花", "从出生那年就飘着", "童年的荡秋千"])
+        self.assertTrue(all("voice" not in l for l in lines))
+        self.assertTrue(all("side" not in l for l in lines))
+        self.assertTrue(all(l.get("words") for l in lines))
+
+    def test_cn_singer_agent_names_map_to_duet_voices_and_apple_named_agents_stay(self):
+        cn_duet = {
+            "type": "Line",
+            "metadata": {
+                "source": "QQ Music",
+                "agents": {
+                    "voice1": {"type": "person", "name": "男", "alias": "v1"},
+                    "voice2": {"type": "person", "name": "女", "alias": "v2"},
+                    "voice3": {"type": "group", "name": "合", "alias": "v3"},
+                },
+            },
+            "lyrics": [
+                {"time": 1000, "duration": 1000, "text": "半夜睡不着觉", "element": {"singer": "v1"}},
+                {"time": 2000, "duration": 1000, "text": "只好到屋顶", "element": {"singer": "v1"}},
+                {"time": 3000, "duration": 1000, "text": "睡梦中被敲醒", "element": {"singer": "v2"}},
+                {"time": 4000, "duration": 1000, "text": "我还是不确定", "element": {"singer": "v2"}},
+                {"time": 5000, "duration": 1000, "text": "在屋顶唱着你的歌", "element": {"singer": "v3"}},
+            ],
+        }
+        duet_lines = lyrics.with_duet_sides(lyrics_plus.parse_lyrics_plus(cn_duet)["lines"])
+        self.assertEqual([l["voice"] for l in duet_lines], ["v1", "v1", "v2", "v2", lyrics.GROUP_VOICE])
+        self.assertEqual([l["side"] for l in duet_lines], ["start", "start", "end", "end", "center"])
+
+        apple_named = {
+            "type": "Line",
+            "metadata": {
+                "source": "Apple",
+                "agents": {"v1": {"type": "person", "name": "陳奕迅", "alias": "v1"}},
+            },
+            "lyrics": [
+                {"time": 1000, "duration": 2000, "text": "攔路雨偏似雪花", "element": {"singer": "v1"}},
+                {"time": 3000, "duration": 2000, "text": "這風褸我給你", "element": {"singer": "v1"}},
+            ],
+        }
+        apple_lines = lyrics.with_duet_sides(lyrics_plus.parse_lyrics_plus(apple_named)["lines"])
+        self.assertEqual([l["text"] for l in apple_lines], ["攔路雨偏似雪花", "這風褸我給你"])
+        self.assertEqual([l["voice"] for l in apple_lines], ["v1", "v1"])
+        self.assertTrue(all("side" not in l for l in apple_lines))
 
     def test_separate_backing_rows_attach_or_stand_alone(self):
         data = {

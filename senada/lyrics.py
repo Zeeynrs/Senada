@@ -20,6 +20,7 @@ and a line can carry "roman" (its romanization), "trans" (an English translation
 
 import base64
 import bisect
+from collections import Counter
 import json
 import re
 import urllib.error
@@ -148,8 +149,10 @@ def take_cn_voice(line: dict) -> dict:
 def with_duet_sides(lines: list[dict]) -> list[dict]:
     """The lines of a song two or more voices sing, each given its "side": "start" (the lead
     voice, v1 where there is one), "end" (the others) or "center" (sung together); a line that
-    does not say who sings it goes with the lead voice. With one voice, the lines as they are."""
-    voices = list(dict.fromkeys(l.get("voice") or LEAD_VOICE for l in lines if l["text"].strip()))
+    does not say who sings it goes with the lead voice. A voice that sings only one line
+    (other than GROUP_VOICE) does not by itself turn a song into a duet."""
+    counts = Counter(l.get("voice") or LEAD_VOICE for l in lines if (l.get("text") or "").strip())
+    voices = [v for v, n in counts.items() if n >= 2 or v == GROUP_VOICE]
     if len(voices) < 2:
         return lines
     lead = LEAD_VOICE if LEAD_VOICE in voices else voices[0]

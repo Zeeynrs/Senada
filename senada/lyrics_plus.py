@@ -594,38 +594,75 @@ def _voice_line(
     return out
 
 
-def _group_agents(metadata: dict | None) -> set[str]:
-    if not metadata:
-        return set()
-    agents = _json_obj(metadata, "agents")
+_GENERIC_VOICE_NAME = re.compile(r"^(?:v|voice|vocal)\s*\d+$", re.I)
+
+
+def _classify_agents(metadata: dict | None) -> tuple[dict[str, str | None], dict[str, str], bool]:
+    """Classify metadata.agents into real singer voices vs misparsed credit-role agents.
+
+    Apple-sourced responses keep their agent ids (empty names, Vocal N, or artist names).
+    On other sources (e.g. QQ Music), Chinese singer labels map via lyrics.CN_VOICES and
+    type=="group" maps to GROUP_VOICE; any other non-empty agent name is a credit role
+    that LyricsPlus split off a credit line, so it yields no voice and is recorded for
+    credit filtering.
+    """
+    from . import lyrics
+
+    source = (_json_str(metadata, "source") or "").strip().lower() if metadata else ""
+    is_apple = source == "apple"
+    agents = _json_obj(metadata, "agents") if metadata else None
+    voice_map: dict[str, str | None] = {}
+    credit_roles: dict[str, str] = {}
     if not agents:
-        return set()
-    groups: set[str] = set()
+        return voice_map, credit_roles, is_apple
+
     for agent_id, info in agents.items():
-        if isinstance(info, dict) and str(info.get("type") or "").strip().lower() == "group":
-            groups.add(agent_id)
-            alias = _json_str(info, "alias")
-            if alias and alias.strip():
-                groups.add(alias.strip())
-    return groups
+        if not isinstance(info, dict):
+            continue
+        keys = [agent_id]
+        alias = (_json_str(info, "alias") or "").strip()
+        if alias and alias not in keys:
+            keys.append(alias)
+        agent_type = (_json_str(info, "type") or "").strip().lower()
+        agent_name = (_json_str(info, "name") or "").strip()
+
+        if agent_type == "group":
+            for k in keys:
+                voice_map[k] = GROUP_VOICE
+        elif agent_name in lyrics.CN_VOICES:
+            mapped = lyrics.CN_VOICES[agent_name]
+            for k in keys:
+                voice_map[k] = mapped
+        elif not agent_name or _GENERIC_VOICE_NAME.match(agent_name) or is_apple:
+            for k in keys:
+                voice_map[k] = GROUP_VOICE if k.lower() == GROUP_VOICE else k
+        else:
+            for k in keys:
+                voice_map[k] = None
+                credit_roles[k] = agent_name
+
+    return voice_map, credit_roles, is_apple
 
 
-def _map_voice(raw_singer: str | None, groups: set[str]) -> str | None:
+def _map_voice(raw_singer: str | None, voice_map: dict[str, str | None]) -> str | None:
     singer = (raw_singer or "").strip()
     if not singer:
         return None
-    if singer in groups or singer.lower() == GROUP_VOICE:
+    if singer in voice_map:
+        return voice_map[singer]
+    if singer.lower() == GROUP_VOICE:
         return GROUP_VOICE
     return singer
 
 
-def _parse_line(row: dict, groups: set[str]) -> dict | None:
+def _parse_line(row: dict, voice_map: dict[str, str | None]) -> tuple[dict, str | None] | None:
     text = (_json_str(row, "text") or "").strip()
     raw_start = _json_int(row, "time")
     start = raw_start if raw_start is not None and raw_start >= 0 else None
     end = _line_end(start, _json_int(row, "duration")) if start is not None else None
     element = _json_obj(row, "element")
-    voice = _map_voice(_json_str(element, "singer") if element else None, groups)
+    raw_singer = ((_json_str(element, "singer") or "").strip() or None) if element else None
+    voice = _map_voice(raw_singer, voice_map)
     backing_row = _json_bool(element, "isBackground") if element else False
 
     parts: list[_Syllable] = []
@@ -668,32 +705,60 @@ def _parse_line(row: dict, groups: set[str]) -> dict | None:
         tr = _lyric_translation(lead_line["text"], _json_str(tr_obj, "text") if tr_obj else None)
         if tr:
             lead_line["trans"] = tr
-        return lead_line
+        return lead_line, raw_singer
 
     if background is not None:
         out: dict = {"t": background["t"], "text": "", "bg": background}
         if background.get("voice"):
             out["voice"] = background["voice"]
-        return out
+        return out, raw_singer
 
     return None
 
 
-def _attach_backing_rows(lines: list[dict]) -> list[dict]:
-    out: list[dict] = []
-    for line in lines:
+def _attach_backing_rows(items: list[tuple[dict, str | None]]) -> list[tuple[dict, str | None]]:
+    out: list[tuple[dict, str | None]] = []
+    for line, raw_singer in items:
         bg = line.get("bg")
         if (
             not (line.get("text") or "").strip()
             and bg is not None
             and out
-            and (out[-1].get("text") or "").strip()
-            and not out[-1].get("bg")
+            and (out[-1][0].get("text") or "").strip()
+            and not out[-1][0].get("bg")
         ):
-            out[-1] = {**out[-1], "bg": bg}
+            prev_line, prev_singer = out[-1]
+            out[-1] = ({**prev_line, "bg": bg}, prev_singer)
         else:
-            out.append(line)
+            out.append((line, raw_singer))
     return out
+
+
+def _drop_credit_lines(items: list[tuple[dict, str | None]], credit_roles: dict[str, str]) -> list[dict]:
+    """Strip opening/closing credits using lyrics_qq._without_credits.
+
+    When LyricsPlus split a credit line like "混音工程：杨大纬" into an agent named "混音工程"
+    and text "杨大纬", the role is carried over onto subsequent sung lines; reconstructing
+    "role：text" only where a credit-role agent is introduced lets _without_credits drop the
+    credit rows while keeping the sung lyrics that inherited the sticky agent.
+    """
+    from . import lyrics_qq
+
+    if not items:
+        return []
+    prev_singer: str | None = None
+    tagged: list[dict] = []
+    for line, raw_singer in items:
+        text = (line.get("text") or "").strip()
+        role = credit_roles.get(raw_singer) if raw_singer else None
+        if role and raw_singer != prev_singer and text:
+            check_text = f"{role}：{text}"
+        else:
+            check_text = text
+        if raw_singer:
+            prev_singer = raw_singer
+        tagged.append({"text": check_text, "_line": line})
+    return [entry["_line"] for entry in lyrics_qq._without_credits(tagged)]
 
 
 def parse_lyrics_plus(response: dict, *, parse_ttml_fn=None) -> dict | None:
@@ -702,14 +767,21 @@ def parse_lyrics_plus(response: dict, *, parse_ttml_fn=None) -> dict | None:
         return None
     resp_type = (_json_str(response, "type") or "").strip()
     metadata = _json_obj(response, "metadata")
-    groups = _group_agents(metadata)
+    voice_map, credit_roles, is_apple = _classify_agents(metadata)
 
     if resp_type.lower() == "none":
         structured: list[dict] = []
     else:
-        parsed_rows = [row for item in _json_array(response, "lyrics") if (row := _parse_line(item, groups))]
-        parsed_rows.sort(key=lambda l: (l["t"], not bool((l.get("text") or "").strip())))
-        structured = _attach_backing_rows(parsed_rows)
+        parsed_rows = [
+            parsed for item in _json_array(response, "lyrics")
+            if (parsed := _parse_line(item, voice_map)) is not None
+        ]
+        parsed_rows.sort(key=lambda pair: (pair[0]["t"], not bool((pair[0].get("text") or "").strip())))
+        attached = _attach_backing_rows(parsed_rows)
+        if is_apple:
+            structured = [line for line, _ in attached]
+        else:
+            structured = _drop_credit_lines(attached, credit_roles)
 
     if _has_word_timing(structured):
         lines = structured
