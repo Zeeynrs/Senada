@@ -25,6 +25,17 @@ class QueueManagementTests(unittest.TestCase):
         self.player.streams = FakeStreams({f"v{n}": f"https://audio/{n}" for n in range(1, 10)})
         self.player.cache_tracks([song(n) for n in range(1, 10)])
 
+    def test_a_whole_page_goes_to_the_end_of_the_queue_in_its_order(self):
+        self.player._start_queue(self.tracks[:2], index=0, context_uri="yt:playlist:p1")
+        self.player.addAllToQueue([song(7), song(8), {"name": "no uri"}])
+        self.assertEqual([t["uri"] for t in self.player.queue],
+                         ["spotify:track:2", "spotify:track:7", "spotify:track:8"])
+
+    def test_a_whole_page_plays_when_nothing_is_playing(self):
+        self.player.addAllToQueue([song(7), song(8)])
+        self.assertEqual(self.player.state["uri"], "spotify:track:7")
+        self.assertEqual([t["uri"] for t in self.player.queue], ["spotify:track:8"])
+
     def test_unshuffle_restores_original_order(self):
         self.player._start_queue(self.tracks, index=1, context_uri="yt:playlist:p1")
         self.assertEqual([t["uri"] for t in self.player.queue],

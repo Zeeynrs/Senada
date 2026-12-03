@@ -164,6 +164,7 @@ Item {
             canDownload: !page.isOffline && page.kind !== "local" && !page.info.error && page.tracks.length > 0
             downloadedCount: page.downloadedCount
             trackCount: page.tracks.length
+            canQueue: !page.info.error && page.tracks.length > 0
             partCount: (player.partsRevision, player.countWithParts(page.tracks.map(t => t.uri || "")))
             saved: (library.savedRevision, library.isSaved(page.kind, page.itemId))
             canImport: (page.isImported || page.isDailyMix) && (page.info.tracks || []).length > 0
@@ -177,6 +178,7 @@ Item {
             onSaveToggled: library.toggleSaved(page.info)
             onImportRequested: page.isDailyMix ? library.saveAsPlaylist(page.info) : library.importCollection(page.info)
             onDownloadAll: downloads.download(page.tracks)
+            onQueueAll: player.addAllToQueue(page.showingGroups ? page.tracks : page.shown)
             onRenameRequested: Nav.renamePlaylist(page.itemId, page.info.name)
             onDeleteRequested: Nav.deletePlaylist(page.itemId, page.info.name)
             onSyncRequested: library.syncImportedPlaylist(page.itemId)

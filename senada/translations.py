@@ -482,6 +482,8 @@ ID = {
     "Not found on YouTube Music: {name} — try right-click → Pick another version": "Tidak ketemu di YouTube Music: {name} — coba klik kanan → Pilih versi lain",
     "No songs that can be played": "Tidak ada lagu yang bisa diputar",
     "Added to queue": "Ditambahkan ke antrean",
+    "Added {n} songs to the queue": "{n} lagu ditambahkan ke antrean",
+    "Add all to queue": "Tambahkan semua ke antrean",
     "Saved to Liked Songs": "Disimpan ke Lagu yang Disukai",
     "Removed from Liked Songs": "Dihapus dari Lagu yang Disukai",
     "Spotify could not find this link (make sure the playlist is public).": "Spotify tidak menemukan link ini (pastikan playlist-nya publik).",

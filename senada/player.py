@@ -953,6 +953,25 @@ class Player(QObject):
 
         self.worker.run(lambda: self._lookup(uri), on_done, lambda e: self.worker.error.emit(str(e)))
 
+    @Slot("QVariantList")
+    def addAllToQueue(self, tracks):
+        """The songs of a page (a playlist, an album, a Daily Mix) at the end of the queue, in
+        their order; they start playing when nothing is playing yet."""
+        items = [dict(t) for t in tracks or [] if isinstance(t, dict) and t.get("uri")]
+        if not items:
+            self.worker.error.emit(tr("No songs that can be played"))
+            return
+        self.cache_tracks(items)
+        if not self._queue and not self._state.get("hasTrack"):
+            self._start_queue(items, 0)
+            return
+        self._queue.extend(items)
+        if self._unshuffled is not None:
+            self._unshuffled.extend(items)
+        self.queueChanged.emit()
+        self._prefetch_next()
+        self.worker.error.emit(trn("Added {n} song to the queue", "Added {n} songs to the queue", len(items)))
+
     def addRequest(self, track: dict, who: str, device: str = ""):
         """A song a friend added from their phone (Listen together, remote.py): at the end of the
         queue with their name (and their phone, which the remote counts), or at once when nothing

@@ -18,6 +18,7 @@ Item {
     property bool canSync: false     // imported playlist with source link
     property bool canExport: false   // has tracks to export to M3U
     property bool canDownload: false // songs can be kept for offline
+    property bool canQueue: false    // has songs to add to the queue
     property int downloadedCount: 0
     property int trackCount: 0
     property int partCount: 0        // songs here with favorite parts: they can play as a medley
@@ -30,6 +31,7 @@ Item {
     signal saveToggled()
     signal importRequested()
     signal downloadAll()
+    signal queueAll()
     signal renameRequested()
     signal deleteRequested()
     signal syncRequested()
@@ -168,6 +170,12 @@ Item {
                     tip: I18n.t("Shuffle play")
                     enabled: !h.loading
                     onClicked: h.shuffleAll()
+                }
+                SquareButton {
+                    visible: h.canQueue && !h.loading
+                    iconName: "queue-add"
+                    tip: I18n.t("Add all to queue")
+                    onClicked: h.queueAll()
                 }
                 SquareButton {
                     visible: h.partCount > 0 && !h.loading
