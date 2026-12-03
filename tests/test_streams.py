@@ -3,6 +3,8 @@ unexpected-error fallback, missing module fallback, and exe-vs-module version pr
 Run: python -m unittest tests/test_streams.py"""
 
 import os
+from pathlib import Path
+import sys
 import tempfile
 import threading
 import time
@@ -13,6 +15,16 @@ from unittest import mock
 
 from senada import streams
 from senada.streams import StreamError, StreamResolver
+
+
+def make_zipapp(path, version="2026.11.23", header=b"#!/usr/bin/env python3\n"):
+    path.write_bytes(header)
+    with zipfile.ZipFile(path, "a") as archive:
+        archive.writestr("__main__.py", "import yt_dlp\n")
+        archive.writestr("yt_dlp/__init__.py", "from . import version\n")
+        archive.writestr("yt_dlp/version.py", f"__version__ = {version!r}\n")
+        archive.writestr("yt_dlp/lazy.py", f"version = {version!r}\n")
+    path.chmod(0o755)
 
 
 class FakeYoutubeDLError(Exception):
@@ -365,6 +377,129 @@ class VersionPreferenceTests(unittest.TestCase):
             os.utime(zip_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
             with mock.patch.object(streams.subprocess, "run", side_effect=AssertionError("should not spawn")):
                 self.assertEqual(streams._exe_version(zip_path), "2026.12.01.1")
+
+
+@unittest.skipUnless(sys.platform == "linux", "Linux yt-dlp zipapp support")
+class ZipappTests(unittest.TestCase):
+    def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.bin_dir = Path(tmp) / ".local" / "bin"
+        self.bin_dir.mkdir(parents=True)
+        self.path = self.bin_dir / "yt-dlp"
+        self.cache = Path(tmp) / "cache"
+        self.enterContext(mock.patch.object(Path, "home", return_value=Path(tmp)))
+        self.enterContext(mock.patch.object(streams, "CACHE_DIR", self.cache))
+
+    def isolated_import(self, code):
+        # A separate interpreter keeps the real zipimport and sys.modules caches isolated.
+        proc = streams.subprocess.run(
+            [sys.executable, "-c", "from senada import streams\n"
+             "from pathlib import Path\nimport sys\n"
+             "sys.path[:] = [p for p in sys.path if not p.endswith(('site-packages', 'dist-packages'))]\n"
+             "startup_path = list(sys.path)\n"
+             "assert streams._import_yt_dlp() is None\n"
+             "path = Path(sys.argv[1])\n" + code,
+             str(self.path)], capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_imports_zipapp_after_normal_import_fails(self):
+        make_zipapp(self.path)
+        self.isolated_import("mod = streams._choose_inproc(str(path))\n"
+                             "assert mod is not None\n"
+                             "assert mod.version.__version__ == '2026.11.23'\n"
+                             "assert sys.path == startup_path\n")
+
+    def test_non_zip_and_native_binary_with_appended_zip_are_not_imported(self):
+        self.path.write_bytes(b"#!/bin/sh\nexit 0\n")
+        self.isolated_import("assert streams._choose_inproc(str(path)) is None\n")
+        make_zipapp(self.path, header=b"\x7fELF")
+        self.assertTrue(zipfile.is_zipfile(self.path))
+        self.isolated_import("assert streams._choose_inproc(str(path)) is None\n")
+
+    def test_lazy_import_stays_on_original_zipapp_after_replacement(self):
+        make_zipapp(self.path)
+        make_zipapp(self.bin_dir / "next", version="2026.12.01.1")
+        self.isolated_import("assert streams._choose_inproc(str(path)) is not None\n"
+                             "path.with_name('next').replace(path)\n"
+                             "from yt_dlp.lazy import version\n"
+                             "assert version == '2026.11.23'\n"
+                             "assert streams._choose_inproc(str(path)) is None\n")
+
+    def test_update_attempts_are_spaced_out_and_persisted_after_failure(self):
+        make_zipapp(self.path)
+        start = time.time()
+        with mock.patch.object(streams.time, "time", return_value=start) as now, \
+             mock.patch.object(streams.subprocess, "run", side_effect=OSError) as run:
+            streams._update_zipapp(str(self.path))
+            now.return_value = start + 86_399
+            streams._update_zipapp(str(self.path))
+            run.assert_called_once()
+            now.return_value = start + 86_401
+            streams._update_zipapp(str(self.path))
+            self.assertEqual(run.call_count, 2)
+        self.assertEqual(streams._exe_version(str(self.path)), "2026.11.23")
+
+    def test_update_runs_on_a_copy_and_installs_a_valid_newer_zipapp(self):
+        make_zipapp(self.path)
+
+        def update(cmd, **kwargs):
+            self.assertIn("-U", cmd)
+            self.assertNotEqual(Path(cmd[0]), self.path)
+            self.assertEqual(streams._exe_version(cmd[0]), "2026.11.23")
+            make_zipapp(Path(cmd[0]), version="2026.12.01.1")
+            self.assertEqual(streams._exe_version(str(self.path)), "2026.11.23")
+            return streams.subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with mock.patch.object(streams.subprocess, "run", side_effect=update) as run:
+            streams._update_zipapp(str(self.path))
+        run.assert_called_once()
+        self.assertEqual(streams._exe_version(str(self.path)), "2026.12.01.1")
+        self.isolated_import("assert streams._choose_inproc(str(path)).version.__version__ == '2026.12.01.1'\n")
+
+    def test_update_preserves_the_original_when_the_updated_copy_is_invalid(self):
+        make_zipapp(self.path)
+        original = self.path.read_bytes()
+
+        def update(cmd, **kwargs):
+            Path(cmd[0]).write_bytes(b"incomplete download")
+            return streams.subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with mock.patch.object(streams.subprocess, "run", side_effect=update):
+            streams._update_zipapp(str(self.path))
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_warm_schedules_update_off_the_caller_thread(self):
+        make_zipapp(self.path)
+        finished = threading.Event()
+        calls = []
+
+        def update(path):
+            calls.append((path, threading.current_thread()))
+            finished.set()
+
+        with mock.patch("senada.engine.find_tool", return_value=str(self.path)), \
+             mock.patch.object(streams, "_choose_inproc", return_value=None), \
+             mock.patch.object(streams, "_update_zipapp", side_effect=update):
+            StreamResolver().warm()
+            self.assertTrue(finished.wait(1))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], str(self.path))
+        self.assertIsNot(calls[0][1], threading.current_thread())
+
+    def test_update_skips_other_paths_symlinks_and_non_zipapps(self):
+        other = self.bin_dir.parent / "yt-dlp"
+        make_zipapp(other)
+        self.path.symlink_to(other)
+        with mock.patch.object(streams.subprocess, "run") as run:
+            streams._update_zipapp(str(other))
+            streams._update_zipapp(str(self.path))
+            self.path.unlink()
+            self.path.write_bytes(b"\x7fELF")
+            self.path.chmod(0o755)
+            streams._update_zipapp(str(self.path))
+        run.assert_not_called()
+        self.assertFalse(self.cache.exists())
 
 
 if __name__ == "__main__":

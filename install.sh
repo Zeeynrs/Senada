@@ -155,7 +155,7 @@ echo ""
 install_system_deps() {
     if is_arch; then
         local deps=(pyside6 mpv python-dbus python-mutagen python-segno cava)
-        if ! command -v yt-dlp &>/dev/null && [ ! -x "$BIN_DIR/yt-dlp" ]; then
+        if [[ ! -f "$BIN_DIR/yt-dlp" || ! -x "$BIN_DIR/yt-dlp" ]]; then
             deps+=(yt-dlp)
         fi
         local missing=()
@@ -173,7 +173,7 @@ install_system_deps() {
         info "Memeriksa paket untuk Debian/Ubuntu (apt)..."
         sudo apt-get update -qq
         local apt_pkgs=(python3 python3-venv python3-pip python3-dbus python3-mutagen mpv cava)
-        for opt_pkg in libxcb-cursor0 yt-dlp \
+        for opt_pkg in libxcb-cursor0 \
             python3-pyside6.qtcore python3-pyside6.qtgui python3-pyside6.qtqml \
             python3-pyside6.qtquick python3-pyside6.qtquickcontrols2 \
             qml6-module-qtquick qml6-module-qtquick-controls \
@@ -188,19 +188,19 @@ install_system_deps() {
 
     elif command -v dnf &>/dev/null; then
         info "Memasang paket untuk Fedora/RHEL (dnf)..."
-        sudo dnf install -y python3 python3-dbus python3-pyside6 python3-mutagen mpv cava yt-dlp || true
+        sudo dnf install -y python3 python3-dbus python3-pyside6 python3-mutagen mpv cava || true
 
     elif command -v zypper &>/dev/null; then
         info "Memasang paket untuk openSUSE (zypper)..."
-        sudo zypper install -y python3 python3-dbus-python python3-pyside6 python3-mutagen mpv cava yt-dlp || true
+        sudo zypper install -y python3 python3-dbus-python python3-pyside6 python3-mutagen mpv cava || true
 
     elif command -v xbps-install &>/dev/null; then
         info "Memasang paket untuk Void Linux (xbps)..."
-        sudo xbps-install -Sy python3 python3-PySide6 python3-dbus python3-mutagen mpv cava yt-dlp || true
+        sudo xbps-install -Sy python3 python3-PySide6 python3-dbus python3-mutagen mpv cava || true
 
     elif command -v apk &>/dev/null; then
         info "Memasang paket untuk Alpine Linux (apk)..."
-        sudo apk add python3 py3-pyside6 py3-dbus py3-mutagen mpv cava yt-dlp || true
+        sudo apk add python3 py3-pyside6 py3-dbus py3-mutagen mpv cava || true
     fi
 }
 
@@ -225,17 +225,54 @@ else
     ok "PySide6 berhasil dipasang di $DIR/.venv."
 fi
 
-# Pastikan yt-dlp tersedia (fallback jika repo sistem belum punya versi terbaru)
-ensure_ytdlp() {
-    if command -v yt-dlp &>/dev/null || [ -x "$BIN_DIR/yt-dlp" ]; then
-        ok "yt-dlp siap: $(command -v yt-dlp || echo "$BIN_DIR/yt-dlp")"
-        return 0
+# Zipapp resmi bisa dipakai sebagai modul Python dan diperbarui tanpa sudo.
+download_ytdlp() (
+    local staging release="https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+    command -v curl &>/dev/null && command -v sha256sum &>/dev/null || return 1
+    python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 11))' || return 1
+    mkdir -p "$BIN_DIR" || return 1
+    staging="$(mktemp -d "$BIN_DIR/.senada-yt-dlp.XXXXXX")" || return 1
+    trap 'rm -rf -- "$staging"' EXIT
+    info "Mengunduh zipapp yt-dlp resmi ke $BIN_DIR/yt-dlp..."
+    cd "$staging" &&
+        curl -fsSL --max-time 60 "$release/yt-dlp" -o yt-dlp &&
+        curl -fsSL --max-time 30 "$release/SHA2-256SUMS" -o SHA2-256SUMS &&
+        (awk '$2 == "yt-dlp"' SHA2-256SUMS | sha256sum -c >/dev/null) &&
+        chmod +x yt-dlp && mv -n -- yt-dlp "$BIN_DIR/yt-dlp" && [[ -f "$BIN_DIR/yt-dlp" && -x "$BIN_DIR/yt-dlp" ]]
+)
+
+install_ytdlp_package() {
+    if command -v apt-get &>/dev/null && apt_has_pkg yt-dlp; then
+        sudo apt-get install -y yt-dlp
+    elif command -v dnf &>/dev/null; then
+        sudo dnf install -y yt-dlp
+    elif command -v zypper &>/dev/null; then
+        sudo zypper install -y yt-dlp
+    elif command -v xbps-install &>/dev/null; then
+        sudo xbps-install -Sy yt-dlp
+    elif command -v apk &>/dev/null; then
+        sudo apk add yt-dlp
     fi
-    info "Mengunduh binary yt-dlp mandiri ke $BIN_DIR/yt-dlp..."
-    mkdir -p "$BIN_DIR"
-    curl -sSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o "$BIN_DIR/yt-dlp"
-    chmod +x "$BIN_DIR/yt-dlp"
-    ok "yt-dlp mandiri berhasil disiapkan."
+}
+
+ensure_ytdlp() {
+    if [[ -f "$BIN_DIR/yt-dlp" && -x "$BIN_DIR/yt-dlp" ]]; then
+        ok "yt-dlp siap: $BIN_DIR/yt-dlp"
+    elif command -v yt-dlp &>/dev/null && { is_arch || python3 -I -c 'import yt_dlp' &>/dev/null; }; then
+        ok "yt-dlp siap: $(command -v yt-dlp)"
+    elif [ ! -e "$BIN_DIR/yt-dlp" ] && [ ! -L "$BIN_DIR/yt-dlp" ] && download_ytdlp; then
+        ok "Zipapp yt-dlp berhasil disiapkan."
+    else
+        warn "Zipapp yt-dlp tidak dapat disiapkan. Mencoba yt-dlp dari paket sistem."
+        if ! command -v yt-dlp &>/dev/null && (( ! SKIP_DEPS )) && ! is_arch; then
+            install_ytdlp_package || true
+        fi
+        if ! command -v yt-dlp &>/dev/null; then
+            err "yt-dlp belum tersedia. Pasang yt-dlp melalui pengelola paket atau https://github.com/yt-dlp/yt-dlp."
+            return 1
+        fi
+        ok "yt-dlp siap: $(command -v yt-dlp)"
+    fi
 }
 
 ensure_ytdlp
