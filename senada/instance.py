@@ -9,7 +9,7 @@ window, and exits.
 import getpass
 import re
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Signal, Slot
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 CONNECT_MS = 500
@@ -52,10 +52,18 @@ class Instance(QObject):
     def _on_connection(self):
         while self.server.hasPendingConnections():
             sock = self.server.nextPendingConnection()
-            sock.readyRead.connect(lambda s=sock: self._on_read(s))
+            # Avoid capturing `sock` in a lambda: a cycle between Instance and a server-owned
+            # QLocalSocket keeps it alive past close() until GC collides with deleteLater().
+            sock.readyRead.connect(self._on_ready_read)
             sock.disconnected.connect(sock.deleteLater)
             if sock.bytesAvailable():  # already here before readyRead was connected
                 self._on_read(sock)
+
+    @Slot()
+    def _on_ready_read(self):
+        sock = self.sender()
+        if sock is not None:
+            self._on_read(sock)
 
     def _on_read(self, sock):
         if b"show" in bytes(sock.readAll()):

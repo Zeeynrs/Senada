@@ -210,6 +210,7 @@ class Remote(QObject):
         self.settings = settings
         self.lyrics = lyrics
         self._server = None
+        self._thread = None
         self._port = 0
         self._lock = threading.Lock()
         self._snap = {}
@@ -429,7 +430,8 @@ class Remote(QObject):
             return False
         server.daemon_threads = True
         self._server, self._port = server, port
-        threading.Thread(target=server.serve_forever, name="senada-remote", daemon=True).start()
+        self._thread = threading.Thread(target=server.serve_forever, name="senada-remote", daemon=True)
+        self._thread.start()
         logger.info("phone remote on port %d", port)
         return True
 
@@ -444,6 +446,9 @@ class Remote(QObject):
         if self._server is not None:
             self._server.shutdown()
             self._server.server_close()
+            if self._thread is not None:
+                self._thread.join(timeout=2)
+                self._thread = None
             self._server, self._port = None, 0
 
     def close(self):

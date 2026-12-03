@@ -168,6 +168,7 @@ def main():
         audio_engine.quit()
         visualizer.stop()
         player.stop()
+        worker.shutdown()
         if media_controls is not None:
             media_controls.close()
         instance.close()  # before a restart starts the new Senada, which would find this one
@@ -221,6 +222,7 @@ def main():
     ret = app.exec()
     # the interface goes first: torn down after the objects it shows (lyrics, player, …),
     # its bindings would read them as null and fill the log with errors
+    session._window = None
     del window, ctx
     del engine
     if restarting:

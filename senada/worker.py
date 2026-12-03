@@ -17,28 +17,38 @@ class Async(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._closed = False
         self._pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="senada")
         self._done.connect(self._dispatch)
 
     def run(self, fn, on_ok=None, on_err=None):
+        if self._closed:
+            return
         def job():
             try:
                 result = fn()
             except Exception as e:  # delivered to the UI thread
+                if self._closed:
+                    return
                 if not isinstance(e, EXPECTED_ERRORS):
                     traceback.print_exc()
                 self._done.emit(on_err or self._default_err, None, e)
             else:
-                if on_ok:
+                if on_ok and not self._closed:
                     self._done.emit(on_ok, result, None)
-        self._pool.submit(job)
+        try:
+            self._pool.submit(job)
+        except RuntimeError:
+            pass
 
     def _default_err(self, e):
         self.error.emit(str(e))
 
     @Slot(object, object, object)
     def _dispatch(self, callback, result, err):
-        callback(err if err is not None else result)
+        if not self._closed:
+            callback(err if err is not None else result)
 
     def shutdown(self):
+        self._closed = True
         self._pool.shutdown(wait=False, cancel_futures=True)
