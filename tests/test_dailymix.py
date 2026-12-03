@@ -116,6 +116,16 @@ class Building(unittest.TestCase):
         self.assertEqual(len(mixes), 3)
         self.assertEqual(len(uris), len(set(uris)))
 
+    def test_an_artist_with_a_comma_in_the_name_is_one_artist(self):
+        tyler = "Tyler, The Creator"
+        self.assertEqual(dailymix.artist_names(track("t1", tyler, "Kali Uchis")), [tyler, "Kali Uchis"])
+        data = library(1, songs=10)
+        data.history += [track(f"t{i}", tyler) for i in range(10)]
+        data.plays += [(track(f"t{i}", tyler), 9) for i in range(10)]
+        mixes = dailymix.build_mixes(TODAY, data, FakeRadio())
+        self.assertEqual(mixes[0]["artists"][0], tyler)
+        self.assertNotIn("Tyler", [a for m in mixes for a in m["artists"]])
+
     def test_a_radio_that_repeats_the_next_artist_moves_on_to_another(self):
         def radio(seed):
             overlap = [track(f"o{i}", "Anchor 1") for i in range(8)] if seed.startswith("a0-") else []

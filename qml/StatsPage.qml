@@ -388,7 +388,7 @@ Item {
                             implicitHeight: 58
                             padding: 8
                             background: Rectangle { radius: 10; color: albumRow.hovered ? Theme.hover : "transparent" }
-                            onClicked: if (albumRow.modelData.artists) Nav.findArtist(albumRow.modelData.artists.split(",")[0].trim())
+                            onClicked: if (albumRow.modelData.artists) Nav.findArtist(albumRow.modelData.artists)
                             contentItem: RowLayout {
                                 spacing: 12
                                 Label {

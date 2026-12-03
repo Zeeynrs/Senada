@@ -21,7 +21,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from . import imports, net
+from . import imports, matching, net
 from .childproc import kill_tree
 from .config import DOWNLOADS_DIR, DOWNLOADS_FILE, NO_WINDOW, read_json, write_private
 from .i18n import tr, trn
@@ -217,7 +217,7 @@ class Downloads(QObject):
             video_id = (self.resolver.match(track) or {}).get("v", "")
         if not video_id:
             raise DownloadError(tr("not found on YouTube Music"))
-        artist = (track.get("artists") or "").split(",")[0].strip()
+        artist = matching.first_artist(track.get("artists") or "")
         base = job["base"] = safe_name(f"{artist} - {track.get('name', '')}" if artist else track.get("name", "")) \
             + f" [{video_id}]"
         self.folder.mkdir(parents=True, exist_ok=True)

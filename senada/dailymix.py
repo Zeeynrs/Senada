@@ -93,8 +93,8 @@ def unique_tracks(tracks) -> list[dict]:
 
 
 def artist_names(track: dict) -> list[str]:
-    """The song's artists, as YouTube Music lists them ("A, B")."""
-    return [a.strip() for a in (track.get("artists") or "").split(",") if a.strip()]
+    """The song's artists, as YouTube Music lists them ("A, B"; "Tyler, The Creator" stays whole)."""
+    return matching.artist_names(track.get("artists") or "")
 
 
 def artist_key(name: str) -> str:

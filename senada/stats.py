@@ -14,6 +14,7 @@ import time
 
 from PySide6.QtCore import Property, QCoreApplication, QObject, QTimer, Signal, Slot
 
+from . import matching
 from .config import CONFIG_DIR
 
 logger = logging.getLogger("senada.stats")
@@ -28,7 +29,7 @@ def counts_as_play(listened_ms: int, duration_ms: int) -> bool:
 
 
 def primary_artist(artists: str) -> str:
-    return (artists or "").split(",")[0].strip()
+    return matching.first_artist(artists or "")
 
 
 def period_start(period: str, now: datetime.datetime | None = None) -> float:

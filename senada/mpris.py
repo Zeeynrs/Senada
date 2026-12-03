@@ -8,7 +8,7 @@ import dbus
 import dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 
-from . import imports
+from . import imports, matching
 from .links import track_link
 
 ROOT_IFACE = "org.mpris.MediaPlayer2"
@@ -50,7 +50,7 @@ class Mpris(dbus.service.Object):
             "mpris:trackid": dbus.ObjectPath(track_object_path(s.get("id", ""))),
             "mpris:length": dbus.Int64(s.get("durationMs", 0) * 1000),
             "xesam:title": s.get("name", ""),
-            "xesam:artist": dbus.Array([a.strip() for a in s.get("artists", "").split(",") if a.strip()], signature="s"),
+            "xesam:artist": dbus.Array(matching.artist_names(s.get("artists", "")), signature="s"),
             "xesam:album": s.get("album", ""),
             "xesam:url": track_link(s),
         }

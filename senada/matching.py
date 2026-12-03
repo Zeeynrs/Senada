@@ -75,6 +75,41 @@ def version_tags(text: str) -> set[str]:
     return {tag for tag, rx in TAG_RES.items() if rx.search(folded)}
 
 
+# Artists whose own name holds a comma. A song's artists come as one "A, B" text (YouTube
+# Music's list joined up), so these are kept whole instead of being read as two artists.
+COMMA_ARTISTS = (
+    "Tyler, The Creator", "Earth, Wind & Fire", "Crosby, Stills & Nash", "Crosby, Stills, Nash & Young",
+    "Emerson, Lake & Palmer", "Blood, Sweat & Tears", "Peter, Paul and Mary", "Black Country, New Road",
+    "Run, River North", "Now, Now",
+)
+_COMMA_ARTIST_KEYS = {normalize(n) for n in COMMA_ARTISTS}
+
+
+def artist_names(text: str) -> list[str]:
+    """The artists of a song's "A, B" text, each as written. A name with a comma of its own
+    (COMMA_ARTISTS: "Tyler, The Creator") stays one artist, the longest such name first."""
+    pieces = [p.strip() for p in (text or "").split(",")]
+    out, i = [], 0
+    while i < len(pieces):
+        for j in range(len(pieces), i + 1, -1):
+            joined = ", ".join(pieces[i:j])
+            if normalize(joined) in _COMMA_ARTIST_KEYS:
+                out.append(joined)
+                i = j
+                break
+        else:
+            if pieces[i]:
+                out.append(pieces[i])
+            i += 1
+    return out
+
+
+def first_artist(text: str) -> str:
+    """The first artist of a song's "A, B" text ("Tyler, The Creator" stays whole)."""
+    names = artist_names(text)
+    return names[0] if names else ""
+
+
 def split_artists(text: str) -> list[str]:
     parts = [_squash(_fold(p)) for p in ARTIST_SPLIT_RE.split(text or "")]
     return [p for p in parts if p]

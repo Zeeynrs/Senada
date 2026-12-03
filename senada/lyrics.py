@@ -189,7 +189,7 @@ def _lrclib(path, **params):
 
 
 def fetch_lrclib(track: dict):
-    params = {"track_name": track["name"], "artist_name": track["artists"].split(",")[0]}
+    params = {"track_name": track["name"], "artist_name": matching.first_artist(track["artists"])}
     hit = _lrclib("/get", **params, album_name=track.get("album", ""),
                   duration=round(track.get("durationMs", 0) / 1000))
     if not hit or not (hit.get("syncedLyrics") or hit.get("plainLyrics")):
@@ -452,7 +452,7 @@ def parse_ttml(ttml: str):
 
 
 def fetch_betterlyrics(track: dict):
-    params = {"s": track["name"], "a": track["artists"].split(",")[0]}
+    params = {"s": track["name"], "a": matching.first_artist(track["artists"])}
     dur = round(track.get("durationMs", 0) / 1000)
     if dur > 0:
         params["d"] = dur

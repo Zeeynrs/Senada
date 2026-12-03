@@ -21,7 +21,7 @@ import urllib.request
 from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
-from . import net
+from . import matching, net
 from .config import CONFIG_DIR, LASTFM_API_KEY, LASTFM_API_SECRET, read_json, write_private
 from .i18n import tr
 
@@ -84,7 +84,7 @@ def call(service: str, method: str, params: dict, session: str = "") -> dict:
 
 def track_params(track: dict, timestamp: float | None = None, index: int | None = None) -> dict:
     sfx = f"[{index}]" if index is not None else ""
-    artist = (track.get("artists") or "").split(",")[0].strip()
+    artist = matching.first_artist(track.get("artists") or "")
     params = {f"artist{sfx}": artist, f"track{sfx}": track.get("name", ""), f"album{sfx}": track.get("album", "")}
     if track.get("durationMs"):
         params[f"duration{sfx}"] = int(track["durationMs"] / 1000)

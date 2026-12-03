@@ -40,6 +40,21 @@ class Normalisation(unittest.TestCase):
         self.assertEqual(m.search_query({"name": "Ya Hit (feat. Drake)", "artists": "Future, Drake"}), "future ya hit")
 
 
+class ArtistNames(unittest.TestCase):
+    def test_a_name_with_its_own_comma_stays_one_artist(self):
+        self.assertEqual(m.artist_names("Tyler, The Creator"), ["Tyler, The Creator"])
+        self.assertEqual(m.artist_names("Kendrick Lamar, Tyler, The Creator, Kali Uchis"),
+                         ["Kendrick Lamar", "Tyler, The Creator", "Kali Uchis"])
+        self.assertEqual(m.artist_names("Crosby, Stills, Nash & Young"), ["Crosby, Stills, Nash & Young"])
+        self.assertEqual(m.first_artist("Earth, Wind & Fire, Kelly Rowland"), "Earth, Wind & Fire")
+
+    def test_other_lists_split_at_each_comma(self):
+        self.assertEqual(m.artist_names("Lady Gaga, Bruno Mars"), ["Lady Gaga", "Bruno Mars"])
+        self.assertEqual(m.artist_names(" A ,, B "), ["A", "B"])
+        self.assertEqual(m.artist_names(""), [])
+        self.assertEqual(m.first_artist(""), "")
+
+
 class Scoring(unittest.TestCase):
     source = {"name": "Hati-Hati di Jalan", "artists": "Tulus", "durationMs": 242000}
 
