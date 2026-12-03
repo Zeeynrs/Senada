@@ -29,6 +29,7 @@ from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from . import i18n, matching, net, ytmusic
 from .config import CONFIG_DIR, read_json, write_private
+from .lyrics_qq import fetch_qqmusic
 from .lru import BoundedCache
 
 OFFSET_FILE = CONFIG_DIR / "lyrics_offsets.json"
@@ -44,13 +45,13 @@ MIN_LINE_MS = 1000      # even a short line ("Oh") is sung for this long
 LRC_LINE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 HEADERS = {"User-Agent": "Senada/0.1 (desktop music player)"}
 
-SOURCES = ("auto", "betterlyrics", "lrclib", "kugou", "ytmusic", "netease")
+SOURCES = ("auto", "betterlyrics", "lrclib", "kugou", "qqmusic", "ytmusic", "netease")
 # word-timed lyrics first, so karaoke can follow the singer where they exist
-AUTO_ORDER = ("betterlyrics", "lrclib", "kugou", "ytmusic", "netease")
+AUTO_ORDER = ("betterlyrics", "lrclib", "kugou", "qqmusic", "ytmusic", "netease")
 # after lyrics timed only per line, auto still asks these: they may have the words timed
-WORD_SOURCES = ("kugou", "netease")
-SOURCE_NAMES = {"file": "LRC", "betterlyrics": "BetterLyrics", "lrclib": "LRCLIB", "kugou": "KuGou", "ytmusic": "YouTube Music",
-                "netease": "NetEase"}
+WORD_SOURCES = ("kugou", "qqmusic", "netease")
+SOURCE_NAMES = {"file": "LRC", "betterlyrics": "BetterLyrics", "lrclib": "LRCLIB", "kugou": "KuGou",
+                "qqmusic": "QQ Music", "ytmusic": "YouTube Music", "netease": "NetEase"}
 
 
 def parse_lrc(text: str):
@@ -575,7 +576,7 @@ def translate_lines(texts: list[str], target: str) -> list[str]:
     return out
 
 
-FETCHERS = {"betterlyrics": fetch_betterlyrics, "lrclib": fetch_lrclib, "kugou": fetch_kugou,
+FETCHERS = {"betterlyrics": fetch_betterlyrics, "lrclib": fetch_lrclib, "kugou": fetch_kugou, "qqmusic": fetch_qqmusic,
             "ytmusic": fetch_ytmusic, "netease": fetch_netease}
 
 
