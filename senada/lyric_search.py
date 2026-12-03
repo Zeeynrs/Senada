@@ -197,9 +197,18 @@ def match_lyrics(query: str, data: dict | None) -> dict | None:
     return _match_lyrics(typed, " ".join(typed), data)
 
 
+def _line_text(line: dict) -> str:
+    """The searchable text of a lyric line, including its backing vocal when present."""
+    text = (line.get("text") or "").strip()
+    bg = ((line.get("bg") or {}).get("text") or "").strip()
+    if text and bg:
+        return f"{text} ({bg})"
+    return text or bg
+
+
 def _match_lyrics(typed: tuple[str, ...], joined: str, data: dict) -> dict | None:
     raw = tuple(data.get("lines") or ())
-    prepared = _prepare_lyrics(tuple(line.get("text") or "" for line in raw))
+    prepared = _prepare_lyrics(tuple(_line_text(line) for line in raw))
     pool = prepared.pool
     if not pool:
         return None
@@ -264,8 +273,9 @@ def _match_lyrics(typed: tuple[str, ...], joined: str, data: dict) -> dict | Non
     on = lambda k: {n for line, n in where if line == k}  # noqa: E731
     synced = bool(data.get("synced"))
     line = raw[tokens[i][0]]
-    context = raw[tokens[ctx][0]]["text"] if 0 <= ctx < len(tokens) else ""
-    return {"score": score, "line": line["text"], "lineSegments": segments(line["text"], on(i)),
+    line_text = _line_text(line)
+    context = _line_text(raw[tokens[ctx][0]]) if 0 <= ctx < len(tokens) else ""
+    return {"score": score, "line": line_text, "lineSegments": segments(line_text, on(i)),
             "context": context, "contextSegments": segments(context, on(ctx)) if context else [],
             "contextAfter": after, "timeMs": int(line.get("t", 0)) if synced else -1}
 

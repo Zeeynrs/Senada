@@ -63,6 +63,7 @@ GUEST_PAGE = r"""<!doctype html>
   .lyr-line { padding:8px 10px; border-radius:10px; color:var(--dim); font-size:16px; line-height:1.45; }
   .lyr-line.on { color:var(--ink); font-weight:700; font-size:18px; background:rgba(255,255,255,.07); }
   .lyr-sub { font-size:12px; color:var(--dim); margin-top:2px; font-weight:400; }
+  .lyr-bg { font-size:12px; color:var(--dim); opacity:.78; margin-top:2px; font-weight:500; }
   .toast { position:fixed; left:50%; bottom:max(24px,env(safe-area-inset-bottom)); transform:translate(-50%,20px);
            background:var(--ink); color:#000; padding:11px 16px; border-radius:12px; font:600 14px inherit;
            opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:90vw; text-align:center; }
@@ -197,7 +198,8 @@ function paintLyrics(d) {
       return;
     }
     el.innerHTML = d.lines.map((l, i) => '<div class="lyr-line" id="ll-' + i + '">' + esc(l.text) +
-      (l.sub ? '<div class="lyr-sub">' + esc(l.sub) + '</div>' : '') + '</div>').join('');
+      (l.sub ? '<div class="lyr-sub">' + esc(l.sub) + '</div>' : '') +
+      (l.bg ? '<div class="lyr-bg">' + esc(l.bg) + '</div>' : '') + '</div>').join('');
   }
   if (d.synced && d.current !== lastCur) {
     if (lastCur >= 0) { const old = $('ll-' + lastCur); if (old) old.classList.remove('on'); }

@@ -1,6 +1,7 @@
 AppShell 1.0 AppShell.qml
 ArtistPage 1.0 ArtistPage.qml
 AudioQuickPopup 1.0 AudioQuickPopup.qml
+BackingVocalLine 1.0 BackingVocalLine.qml
 Card 1.0 Card.qml
 CardGrid 1.0 CardGrid.qml
 Carousel 1.0 Carousel.qml

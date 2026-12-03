@@ -36,10 +36,11 @@ Label {
     // preview in Settings has no player and always plays)
     property bool playing: typeof player !== "undefined" && player ? !!player.state.isPlaying : true
 
-    readonly property string plain: (line && line.text) || "♪"
+    readonly property bool hasBg: !!(line && line.bg && line.bg.text)
+    readonly property string plain: (line && line.text) ? line.text : (hasBg ? "" : "♪")
     // a duet (senada/lyrics.py with_duet_sides): the lead voice on the left, the other on the
     // right, the lines sung together in the middle; otherwise as Settings says
-    readonly property string side: (line && line.side) || ""
+    property string side: (line && line.side) || ""
     readonly property var words: (line && line.words) || []
     readonly property bool karaoke: Theme.lyricsHighlight === "karaoke" && current && synced
 
@@ -334,7 +335,7 @@ Label {
                          : Text.AlignLeft
 
     // glow: a soft light of the accent (white without one) around the sung line
-    layer.enabled: Theme.lyricsHighlight === "glow" && current && synced
+    layer.enabled: Theme.lyricsHighlight === "glow" && current && synced && glowOpacity > 0
     layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: Theme.accented ? Theme.primary : "#ffffff"

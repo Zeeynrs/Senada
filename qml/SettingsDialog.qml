@@ -45,7 +45,7 @@ Popup {
                   "Autoplay", "Similar music"] },
         { group: "Playback", key: "lyrics", icon: "lyrics", title: "Lyrics",
           desc: "Where synced lyrics come from.",
-          words: ["Lyrics source", "Automatic", "BetterLyrics", "LRCLIB", "KuGou", "QQ Music", "YouTube Music", "NetEase", "Synced lyrics",
+          words: ["Lyrics source", "Automatic", "BetterLyrics", "LyricsPlus", "LRCLIB", "KuGou", "QQ Music", "YouTube Music", "NetEase", "Synced lyrics",
                   "Under each line", "Romanization", "Translation", "Translate with Google Translate", "Romaji",
                   "Appearance", "Size", "Font", "Alignment", "Sung line", "Karaoke", "Glow", "Serif",
                   "Word effect", "Wipe", "Rise", "Pop", "Line motion", "Slide", "Spring", "Depth blur", "Dots in breaks"] },
@@ -1407,7 +1407,7 @@ Popup {
             SettingRow {
                 label: I18n.t("Lyrics source")
                 hint: lyrics.source === "auto"
-                      ? I18n.t("Tries BetterLyrics, LRCLIB, KuGou, QQ Music, YouTube Music and NetEase in turn and shows the first lyrics timed word by word, otherwise the first synced lyrics found.")
+                      ? I18n.t("Tries BetterLyrics, LyricsPlus, LRCLIB, KuGou, QQ Music, YouTube Music and NetEase in turn and shows the first lyrics timed word by word, otherwise the first synced lyrics found.")
                       : I18n.t("Only this source is used. If a song has no lyrics there, pick another one here or under the lyrics.")
                 NCombo {
                     Layout.preferredWidth: 220
@@ -1547,7 +1547,7 @@ Popup {
             }
             Divider {}
             Note {
-                text: I18n.t("BetterLyrics times many songs word by word, often with a romanization and an English translation. LRCLIB is a free, open lyrics database. KuGou, QQ Music and NetEase Cloud Music have many synced lyrics, also for Asian songs. YouTube Music shows the lyrics of the exact song being played. You can also switch the source for the song that is playing with the button under the lyrics.")
+                text: I18n.t("BetterLyrics and LyricsPlus time many songs word by word, often with a romanization or translation. LRCLIB is a free, open lyrics database. KuGou, QQ Music and NetEase Cloud Music have many synced lyrics, also for Asian songs. YouTube Music shows the lyrics of the exact song being played. You can also switch the source for the song that is playing with the button under the lyrics.")
             }
         }
     }

@@ -21,7 +21,7 @@ Item {
     readonly property bool playing: hasTrack && s.isPlaying === true
     readonly property string cover: s.imageSmall || s.image || ""
     readonly property string sungLine: lyrics.synced && lyrics.current >= 0 && lyrics.current < lyrics.lines.length
-                                       ? (lyrics.lines[lyrics.current].text || "♪") : ""
+                                       ? (lyrics.lines[lyrics.current].text || (lyrics.lines[lyrics.current].bg && lyrics.lines[lyrics.current].bg.text) || "♪") : ""
     readonly property string song: !hasTrack ? I18n.t("Nothing playing yet")
                                   : s.artists ? s.name + " · " + s.artists : s.name
     function clamp(v) { return Math.max(0, Math.min(1, v)) }

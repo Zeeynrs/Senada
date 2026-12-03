@@ -173,11 +173,12 @@ Rectangle {
                         id: lyricRow
                         readonly property var modelData: lyricItem.modelData
                         readonly property int index: lyricItem.index
+                        visible: plain !== ""
                         width: lines.width
                         leftPadding: 18
                         rightPadding: 18
                         topPadding: 4
-                        bottomPadding: lyricItem.modelData.sub ? 0 : 4
+                        bottomPadding: lyricItem.modelData.sub || bgLine.shown ? 0 : 4
                         line: modelData
                         nextT: index + 1 < lyrics.lines.length ? lyrics.lines[index + 1].t : -1
                         synced: lyrics.synced
@@ -202,12 +203,33 @@ Rectangle {
                         width: lines.width
                         leftPadding: 18
                         rightPadding: 18
-                        bottomPadding: 6
+                        bottomPadding: bgLine.shown ? 2 : 6
                         text: lyricItem.modelData.sub || ""
                         wrapMode: Text.WordWrap
                         horizontalAlignment: lyricRow.horizontalAlignment
                         font.pixelSize: Math.round(lyricRow.font.pixelSize * 0.66)
                         color: lyricRow.current ? Theme.dim : Theme.alpha(Theme.text, 0.32)
+                    }
+                    BackingVocalLine {
+                        id: bgLine
+                        objectName: "backingVocalLine"
+                        width: lines.width
+                        leftPadding: 18
+                        rightPadding: 18
+                        topPadding: lyricRow.visible || !!lyricItem.modelData.sub ? 2 : 4
+                        bottomPadding: 4
+                        bg: lyricItem.modelData.bg || null
+                        parentActive: lyricItem.isCurrent && !lyricItem.inBreak
+                        parentEnd: lyricItem.modelData.end > 0 ? lyricItem.modelData.end : lyricRow.nextT
+                        synced: lyrics.synced
+                        side: lyricRow.side
+                        baseSize: lyricRow.baseSize
+                        activeColor: lyricRow.activeColor
+                        unsungColor: lyricRow.unsungColor
+                        restColor: lyricRow.restColor
+                        pastColor: lyricRow.pastColor
+                        HoverHandler { cursorShape: lyrics.synced ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                        TapHandler { onTapped: if (lyrics.synced) player.seek(lyricItem.modelData.t) }
                     }
                     Item {
                         width: lines.width

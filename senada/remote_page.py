@@ -58,6 +58,7 @@ PAGE = r"""<!doctype html>
               transition:color .2s, background .2s; }
   .lyr-line.on { color:var(--ink); font-weight:700; font-size:18px; background:rgba(255,255,255,.07); }
   .lyr-sub { font-size:12px; color:var(--dim); margin-top:2px; font-weight:400; }
+  .lyr-bg { font-size:12px; color:var(--dim); opacity:.78; margin-top:2px; font-weight:500; }
   .q-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 2px 10px;
             flex-shrink:0; }
   .q-pill { padding:6px 12px; border-radius:99px; background:rgba(255,255,255,.08);
@@ -190,7 +191,7 @@ function paintLyrics(d) {
       el.innerHTML = '<div class="empty">' + (d.status === 'loading' ? 'Loading lyrics…' : 'No lyrics available') + '</div>';
       return;
     }
-    el.innerHTML = d.lines.map((l, i) => '<div class="lyr-line" id="ll-' + i + '">' + esc(l.text) + (l.sub ? '<div class="lyr-sub">' + esc(l.sub) + '</div>' : '') + '</div>').join('');
+    el.innerHTML = d.lines.map((l, i) => '<div class="lyr-line" id="ll-' + i + '">' + esc(l.text) + (l.sub ? '<div class="lyr-sub">' + esc(l.sub) + '</div>' : '') + (l.bg ? '<div class="lyr-bg">' + esc(l.bg) + '</div>' : '') + '</div>').join('');
   }
   if (d.synced && d.current !== lastCur) {
     if (lastCur >= 0) { const old = $('ll-' + lastCur); if (old) old.classList.remove('on'); }

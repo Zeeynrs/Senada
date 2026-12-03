@@ -413,7 +413,7 @@ Item {
                     x: wheel.r0
                     y: -height / 2
                     width: wheel.lineWidth
-                    text: spoke.modelData.text || "♪"
+                    text: spoke.modelData.text || (spoke.modelData.bg && spoke.modelData.bg.text) || "♪"
                     wrapMode: Text.WordWrap
                     font.pixelSize: wheel.textSize
                     font.weight: Font.Bold

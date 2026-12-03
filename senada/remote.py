@@ -325,7 +325,8 @@ class Remote(QObject):
                 "current": int(getattr(lyr, "current", -1)),
                 "offset": int(getattr(lyr, "offset", 0)),
                 "lines": [
-                    {"t": int(l.get("t") or 0), "text": str(l.get("text") or ""), "sub": str(l.get("sub") or "")}
+                    {"t": int(l.get("t") or 0), "text": str(l.get("text") or ""),
+                     "sub": str(l.get("sub") or ""), "bg": str((l.get("bg") or {}).get("text") or "")}
                     for l in lines if isinstance(l, dict)
                 ],
             }

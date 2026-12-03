@@ -214,7 +214,7 @@ Item {
                             readonly property int away: sungLines.count - index   // 1 = the line just sung
                             width: sungBefore.width
                             leftPadding: 60
-                            text: modelData.text || "♪"
+                            text: modelData.text || (modelData.bg && modelData.bg.text) || "♪"
                             color: pastHover.hovered ? pp.ink : Qt.rgba(1, 1, 1, Math.max(0.1, 0.4 - 0.1 * away))
                             font.family: pp.serif
                             font.pixelSize: Math.round(17 * Theme.lyricsScale)
@@ -244,7 +244,7 @@ Item {
                     Label {
                         id: sung
                         width: parent.width - 60
-                        text: quoteBox.at >= 0 ? (quoteBox.lines[quoteBox.at].text || "♪") : "♪"
+                        text: quoteBox.at >= 0 ? (quoteBox.lines[quoteBox.at].text || (quoteBox.lines[quoteBox.at].bg && quoteBox.lines[quoteBox.at].bg.text) || "♪") : "♪"
                         color: pp.ink
                         font.family: pp.serif
                         font.pixelSize: Math.round(Math.max(26, Math.min(48, body.width * 0.06)) * Theme.lyricsScale)
@@ -284,7 +284,7 @@ Item {
                             required property int index
                             width: comingUp.width
                             leftPadding: 60
-                            text: modelData.text || "♪"
+                            text: modelData.text || (modelData.bg && modelData.bg.text) || "♪"
                             color: lineHover.hovered ? pp.ink : Qt.rgba(1, 1, 1, Math.max(0.12, 0.62 - 0.07 * index))
                             font.family: pp.serif
                             font.pixelSize: Math.round((index === 0 ? 21 : 18) * Theme.lyricsScale)
@@ -319,7 +319,7 @@ Item {
                     Label {
                         id: verseText
                         width: verse.width - 16
-                        text: (lyrics.lines || []).map(l => l.text).join("\n")
+                        text: (lyrics.lines || []).map(l => l.text || (l.bg && l.bg.text) || "").join("\n")
                         color: Qt.rgba(1, 1, 1, 0.85)
                         font.family: pp.serif
                         font.pixelSize: 18

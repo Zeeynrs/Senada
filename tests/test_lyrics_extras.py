@@ -45,7 +45,13 @@ class Ttml(unittest.TestCase):
     def test_words_join_up_to_the_line(self):
         self.assertTrue(self.data["synced"])
         self.assertEqual(self.first["text"], "夢ならば")
-        self.assertEqual(self.second["text"], "I been enough (ooh)")
+        self.assertEqual(self.second["text"], "I been enough")
+        self.assertEqual(self.second["bg"], {
+            "t": 64500,
+            "text": "ooh",
+            "words": [{"t": 64500, "d": 500, "text": "ooh"}],
+            "end": 65000,
+        })
         for line in (self.first, self.second):
             self.assertEqual("".join(w["text"] for w in line["words"]), line["text"])
 
@@ -53,7 +59,7 @@ class Ttml(unittest.TestCase):
         self.assertEqual(self.second["t"], 62500)
         e, nough = self.second["words"][2:4]
         self.assertEqual((e["text"], e["t"], e["d"]), ("e", 63400, 600))
-        self.assertEqual(nough["text"], "nough ")
+        self.assertEqual(nough["text"], "nough")
 
     def test_romanization_and_translation_by_line(self):
         self.assertEqual(self.first["roman"], "yume naraba")
@@ -61,14 +67,15 @@ class Ttml(unittest.TestCase):
         self.assertNotIn("roman", self.second)
 
     def test_clock_values(self):
-        self.assertEqual([lyrics.ttml_ms(v) for v in ("27.395", "1:02.345", "0:01:02.345", "12.5s", "x")],
-                         [27395, 62345, 62345, 12500, None])
+        self.assertEqual([lyrics.ttml_ms(v) for v in ("27.395", "1:02.345", "0:01:02.345", "12.5s", "500ms", "x")],
+                         [27395, 62345, 62345, 12500, 500, None])
 
     def test_line_timing_has_no_words(self):
         data = lyrics.parse_ttml(TTML.replace('itunes:timing="Word"', 'itunes:timing="Line"'))
         self.assertTrue(data["synced"])
         self.assertNotIn("words", data["lines"][0])
-        self.assertEqual(data["lines"][1]["text"], "I been enough ooh")
+        self.assertEqual(data["lines"][1]["text"], "I been enough")
+        self.assertEqual(data["lines"][1]["bg"], {"t": 64500, "text": "ooh", "end": 65000})
 
 
 class Krc(unittest.TestCase):

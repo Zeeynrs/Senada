@@ -76,11 +76,15 @@ Item {
             readonly property bool past: lyrics.synced && index < lyrics.current
             // an instrumental break after the sung line: it rests, and the dots show under it
             readonly property bool inBreak: breakDots.resting
+            readonly property real mainHeight: lineLabel.visible ? lineLabel.implicitHeight : 0
             readonly property real subSpace: subLabel.visible ? subLabel.implicitHeight + 6 : 0
+            readonly property real bgGap: bgLine.height > 0 && (lineLabel.visible || subLabel.visible) ? 4 : 0
+            readonly property real bgSpace: bgLine.height + bgGap
             property real breakSpace: inBreak ? breakDots.implicitHeight + 10 : 0
             Behavior on breakSpace { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+            readonly property real contentHeight: mainHeight + subSpace + bgSpace + breakSpace
             width: list.width - 20
-            height: lineLabel.implicitHeight + subSpace + breakSpace + lv.lineGap + 2
+            height: contentHeight > 0 ? contentHeight + lv.lineGap + 2 : 0
 
             // spring: start where it was when the list jumped on, then spring after it, the rows
             // further down a little later
@@ -114,12 +118,14 @@ Item {
             LyricLine {
                 id: lineLabel
                 x: 10
+                visible: plain !== ""
+                height: visible ? implicitHeight : 0
                 transformOrigin: horizontalAlignment === Text.AlignHCenter ? Item.Center
                                  : horizontalAlignment === Text.AlignRight ? Item.Right : Item.Left
                 scale: row.isCurrent && !row.inBreak ? 1.04 : 1.0
                 Behavior on scale { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.verticalCenterOffset: -(row.subSpace + row.breakSpace) / 2
+                anchors.verticalCenterOffset: -(row.subSpace + row.bgSpace + row.breakSpace) / 2
                 width: row.width - 34
                 line: modelData
                 nextT: index + 1 < lyrics.lines.length ? lyrics.lines[index + 1].t : -1
@@ -150,11 +156,30 @@ Item {
                 color: row.isCurrent ? Qt.rgba(1, 1, 1, 0.8) : Qt.rgba(1, 1, 1, 0.34)
                 Behavior on color { ColorAnimation { duration: 280 } }
             }
+            BackingVocalLine {
+                id: bgLine
+                objectName: "backingVocalLine"
+                x: 10
+                anchors.top: subLabel.visible ? subLabel.bottom : lineLabel.bottom
+                anchors.topMargin: row.bgGap
+                width: row.width - 34
+                bg: modelData.bg || null
+                parentActive: row.isCurrent && !row.inBreak
+                parentEnd: modelData.end > 0 ? modelData.end : lineLabel.nextT
+                synced: lyrics.synced
+                side: lineLabel.side
+                baseSize: lineLabel.baseSize
+                activeColor: lineLabel.activeColor
+                restColor: lineLabel.restColor
+                pastColor: lineLabel.pastColor
+                wordEffect: lv.wordEffect
+                motion: lv.motion
+            }
             InterludeDots {
                 id: breakDots
                 x: 10
                 width: row.width - 34
-                anchors.top: subLabel.visible ? subLabel.bottom : lineLabel.bottom
+                anchors.top: bgLine.height > 0 ? bgLine.bottom : (subLabel.visible ? subLabel.bottom : lineLabel.bottom)
                 anchors.topMargin: 10
                 start: row.isCurrent && modelData.end > 0 ? modelData.end : -1
                 end: lineLabel.nextT

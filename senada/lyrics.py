@@ -2,6 +2,8 @@
 
   betterlyrics  BetterLyrics (https://betterlyrics.org), timed word by word, often
                 with a romanization and an English translation of each line
+  lyricsplus    LyricsPlus (https://lyricsplus.binimum.org), timed word by word with
+                duet voices and backing vocals
   lrclib        LRCLIB (https://lrclib.net), a free public lyrics database
   kugou         KuGou Music, strong on Chinese, Japanese and Korean songs, word by word
   ytmusic       YouTube Music's own lyrics for the playing video (timed where it has them)
@@ -12,7 +14,8 @@
 
 Each line is {"t": start in ms, "text"}; word-timed sources add "words": [{"t", "d", "text"}]
 (start and length in ms, the text with the space after it, so the words join up to the line),
-and a line can carry "roman" (its romanization) and "trans" (an English translation).
+and a line can carry "roman" (its romanization), "trans" (an English translation), "voice"
+(who sings it in a duet) and "bg" ({"t", "text", "words"?, "end"?} for a backing vocal).
 """
 
 import base64
@@ -27,7 +30,7 @@ import zlib
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from . import i18n, matching, net, ytmusic
+from . import i18n, lyrics_plus, matching, net, ytmusic
 from .config import CONFIG_DIR, read_json, write_private
 from .lyrics_qq import fetch_qqmusic
 from .lru import BoundedCache
@@ -45,13 +48,13 @@ MIN_LINE_MS = 1000      # even a short line ("Oh") is sung for this long
 LRC_LINE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 HEADERS = {"User-Agent": "Senada/0.1 (desktop music player)"}
 
-SOURCES = ("auto", "betterlyrics", "lrclib", "kugou", "qqmusic", "ytmusic", "netease")
+SOURCES = ("auto", "betterlyrics", "lyricsplus", "lrclib", "kugou", "qqmusic", "ytmusic", "netease")
 # word-timed lyrics first, so karaoke can follow the singer where they exist
-AUTO_ORDER = ("betterlyrics", "lrclib", "kugou", "qqmusic", "ytmusic", "netease")
+AUTO_ORDER = ("betterlyrics", "lyricsplus", "lrclib", "kugou", "qqmusic", "ytmusic", "netease")
 # after lyrics timed only per line, auto still asks these: they may have the words timed
-WORD_SOURCES = ("kugou", "qqmusic", "netease")
-SOURCE_NAMES = {"file": "LRC", "betterlyrics": "BetterLyrics", "lrclib": "LRCLIB", "kugou": "KuGou",
-                "qqmusic": "QQ Music", "ytmusic": "YouTube Music", "netease": "NetEase"}
+WORD_SOURCES = ("lyricsplus", "kugou", "qqmusic", "netease")
+SOURCE_NAMES = {"file": "LRC", "betterlyrics": "BetterLyrics", "lyricsplus": "LyricsPlus", "lrclib": "LRCLIB",
+                "kugou": "KuGou", "qqmusic": "QQ Music", "ytmusic": "YouTube Music", "netease": "NetEase"}
 
 
 def parse_lrc(text: str):
@@ -84,6 +87,11 @@ def with_line_ends(lines: list[dict]) -> list[dict]:
     out = []
     for line, gap in gaps:
         letters = _letters(line["text"])
+        bg = line.get("bg")
+        if isinstance(bg, dict) and bg.get("words") and bg.get("end") is None:
+            bg_end = max(w["t"] + max(0, w["d"]) for w in bg["words"])
+            if bg_end >= bg.get("t", 0):
+                line = {**line, "bg": {**bg, "end": bg_end}}
         if line.get("words"):
             end = max(w["t"] + w["d"] for w in line["words"])
             if gap is not None and gap > 0:
@@ -196,16 +204,28 @@ def fetch_lrclib(track: dict):
 
 
 # ---- BetterLyrics (TTML) ----------------------------------------------------------
+# Mirror order adapted from Mochy Music (https://github.com/realidkroo/Mochy-Music, commit 3071023), GPL-3.0.
 
 TT = "{http://www.w3.org/ns/ttml}"
 TTM = "{http://www.w3.org/ns/ttml#metadata}"
 ITUNES = "{http://music.apple.com/lyric-ttml-internal}"
 TTML_TIME = re.compile(r"^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)s?$")
+TTML_MS = re.compile(r"^(\d+(?:\.\d+)?)ms$", re.I)
+BETTERLYRICS_ENDPOINTS = (
+    "https://api.betterlyrics.org/getLyrics",
+    "https://lyrics-api.boidu.dev/getLyrics",
+)
 
 
 def ttml_ms(value):
-    """TTML clock values: "27.395", "1:02.345", "0:01:02.345" (or "12.5s") -> ms (None if unreadable)."""
-    m = TTML_TIME.match((value or "").strip())
+    """TTML clock values: "27.395", "1:02.345", "0:01:02.345", "12.5s", "500ms" -> ms (None if unreadable)."""
+    raw = (value or "").strip()
+    if not raw:
+        return None
+    ms = TTML_MS.match(raw)
+    if ms:
+        return max(0, round(float(ms.group(1))))
+    m = TTML_TIME.match(raw)
     if not m:
         return None
     a, b, sec = m.groups()
@@ -213,27 +233,47 @@ def ttml_ms(value):
     return round((hours * 3600 + minutes * 60 + float(sec)) * 1000)
 
 
+def _ttml_end(el, start):
+    end = ttml_ms(el.get("end"))
+    if end is not None:
+        return end
+    dur = ttml_ms(el.get("dur"))
+    return start + dur if start is not None and dur is not None else None
+
+
+def _ttml_role(el) -> str:
+    return (el.get(TTM + "role") or el.get("role") or "").strip().lower()
+
+
+def _ttml_plain(el) -> str:
+    """Plain text inside an XML element, skipping inline translation/romanization spans."""
+    parts = [el.text or ""]
+    for child in el:
+        if child.tag == TT + "span" and _ttml_role(child) in ("x-translation", "x-roman"):
+            parts.append(child.tail or "")
+            continue
+        parts.append(_ttml_plain(child))
+        parts.append(child.tail or "")
+    return " ".join("".join(parts).split())
+
+
 def _ttml_words(el) -> list[dict]:
-    """The timed words inside a <p> (or a transliteration's <text>): each span is a word or a
-    syllable; the text between spans (a space) belongs to the word before it. Background vocals
-    (a span holding spans) come in brackets where they are sung."""
+    """The timed leaf words inside a <p>, an x-bg <span>, or a transliteration's <text>: each
+    span is a word or a syllable; the text between spans (a space) belongs to the word before it."""
     words = []
     for span in el:
         if span.tag != TT + "span":
             continue
-        if any(c.tag == TT + "span" for c in span):  # background vocals: "(ooh)"
-            sub = _ttml_words(span)
-            if sub:
-                if words and not words[-1]["text"].endswith(" "):
-                    words[-1]["text"] += " "
-                sub[0]["text"] = "(" + sub[0]["text"].lstrip()
-                sub[-1]["text"] = sub[-1]["text"].rstrip() + ")"
-                words += sub
-        else:
-            start, end = ttml_ms(span.get("begin")), ttml_ms(span.get("end"))
-            if start is not None and span.text:
-                words.append({"t": start, "d": max(0, (end if end is not None else start) - start),
-                              "text": span.text})
+        role = _ttml_role(span)
+        if role in ("x-translation", "x-roman", "x-bg") or any(c.tag == TT + "span" for c in span):
+            if span.tail and words:
+                words[-1]["text"] += " " if not span.tail.strip() else span.tail
+            continue
+        start = ttml_ms(span.get("begin"))
+        end = _ttml_end(span, start)
+        if start is not None and span.text:
+            words.append({"t": start, "d": max(0, (end if end is not None else start) - start),
+                          "text": span.text})
         if span.tail and words:
             words[-1]["text"] += " " if not span.tail.strip() else span.tail
     if words:
@@ -241,11 +281,122 @@ def _ttml_words(el) -> list[dict]:
     return words
 
 
+def _ttml_paragraph(p, p_start, p_end, word_timed: bool):
+    """Split a TTML <p> into main text/words, optional backing vocal dict, and inline translation.
+
+    Handles both x-bg forms: a <span ttm:role="x-bg"> (or nested span) holding child word spans,
+    and a plain leaf <span ttm:role="x-bg"> holding text directly.
+    """
+    main_words: list[dict] = []
+    bg_words: list[dict] = []
+    main_plain: list[str] = [p.text or ""]
+    bg_plain: list[str] = []
+    bg_start = None
+    bg_end = None
+    inline_trans = ""
+
+    for child in p:
+        if child.tag != TT + "span":
+            main_plain.append("".join(child.itertext()))
+            if child.tail:
+                main_plain.append(child.tail)
+            continue
+        role = _ttml_role(child)
+        if role in ("x-translation", "x-roman"):
+            if role == "x-translation" and not inline_trans:
+                inline_trans = " ".join("".join(child.itertext()).split())
+            if child.tail:
+                main_plain.append(child.tail)
+                if main_words:
+                    main_words[-1]["text"] += " " if not child.tail.strip() else child.tail
+            continue
+
+        has_child_spans = any(c.tag == TT + "span" for c in child)
+        if role == "x-bg" or has_child_spans:
+            s_start = ttml_ms(child.get("begin"))
+            s_end = _ttml_end(child, s_start)
+            if s_start is not None:
+                bg_start = s_start if bg_start is None else min(bg_start, s_start)
+            if s_end is not None:
+                bg_end = s_end if bg_end is None else max(bg_end, s_end)
+            if has_child_spans:
+                sub = _ttml_words(child)
+                if sub:
+                    sub_start = sub[0]["t"]
+                    sub_end = max(w["t"] + w["d"] for w in sub)
+                    if bg_start is None:
+                        bg_start = sub_start
+                    if bg_end is None:
+                        bg_end = sub_end
+                    if word_timed:
+                        if bg_words and not bg_words[-1]["text"].endswith(" "):
+                            bg_words[-1]["text"] += " "
+                        bg_words += sub
+                sub_text = _ttml_plain(child)
+                if sub_text:
+                    bg_plain.append(sub_text)
+            else:
+                leaf_text = _ttml_plain(child)
+                if leaf_text:
+                    bg_plain.append(leaf_text)
+            if child.tail:
+                main_plain.append(child.tail)
+                if main_words and not main_words[-1]["text"].endswith(" "):
+                    main_words[-1]["text"] += " " if not child.tail.strip() else child.tail
+            continue
+
+        # Regular main-line span
+        start = ttml_ms(child.get("begin"))
+        end = _ttml_end(child, start)
+        if word_timed and start is not None and child.text:
+            main_words.append({"t": start, "d": max(0, (end if end is not None else start) - start),
+                               "text": child.text})
+        main_plain.append(child.text or "")
+        if child.tail:
+            main_plain.append(child.tail)
+            if main_words:
+                main_words[-1]["text"] += " " if not child.tail.strip() else child.tail
+
+    if main_words:
+        main_words[-1]["text"] = main_words[-1]["text"].rstrip()
+        if not main_words[-1]["text"]:
+            main_words.pop()
+
+    cleaned_bg_words = lyrics_plus.strip_backing_brackets_words(bg_words) if word_timed else []
+    main_text = "".join(w["text"] for w in main_words).strip() if main_words else " ".join("".join(main_plain).split())
+    if cleaned_bg_words:
+        bg_text = lyrics_plus.strip_backing_brackets("".join(w["text"] for w in cleaned_bg_words))
+    else:
+        bg_text = lyrics_plus.strip_backing_brackets(" ".join(bg_plain))
+
+    bg = None
+    if bg_text:
+        resolved_start = bg_start
+        if resolved_start is None and cleaned_bg_words:
+            resolved_start = cleaned_bg_words[0]["t"]
+        if resolved_start is None:
+            resolved_start = p_start
+        resolved_end = bg_end
+        if resolved_end is None and cleaned_bg_words:
+            resolved_end = max(w["t"] + w["d"] for w in cleaned_bg_words)
+        if resolved_end is None:
+            resolved_end = p_end
+        if resolved_start is not None:
+            bg = {"t": resolved_start, "text": bg_text}
+            if cleaned_bg_words:
+                bg["words"] = cleaned_bg_words
+            if resolved_end is not None:
+                bg["end"] = resolved_end
+
+    return main_text, main_words, bg, inline_trans
+
+
 def parse_ttml(ttml: str):
     """{"synced", "lines"} from Apple-style TTML (timed by word, by line, or not at all), with the
-    romanization and the translation of each line where the file has them."""
+    romanization, translation, duet voice and separate backing vocal of each line where present."""
     root = ET.fromstring(ttml)
     timing = (root.get(ITUNES + "timing") or "").lower()
+    word_timed = timing == "word" or timing == ""
     extra = {}  # itunes:key of a line -> {"roman": ..., "trans": ...}
     for tl in root.iter(ITUNES + "transliteration"):
         for text in tl.iter(ITUNES + "text"):
@@ -263,37 +414,66 @@ def parse_ttml(ttml: str):
     part_voice = {p: div.get(TTM + "agent") for div in root.iter(TT + "div") for p in div.iter(TT + "p")}
     lines = []
     for p in root.iter(TT + "p"):
-        start = ttml_ms(p.get("begin"))
-        words = _ttml_words(p) if timing == "word" else []
-        text = "".join(w["text"] for w in words) if words else " ".join("".join(p.itertext()).split())
+        p_start = ttml_ms(p.get("begin"))
+        p_end = _ttml_end(p, p_start)
+        text, words, bg, inline_trans = _ttml_paragraph(p, p_start, p_end, word_timed)
+        if not text and bg is None:
+            continue
+        start = p_start
+        if start is None and words:
+            start = words[0]["t"]
+        if start is None and bg is not None:
+            start = bg["t"]
         line = {"t": start if start is not None else 0, "text": text.strip()}
         if words:
             line["words"] = words
+        if bg is not None:
+            line["bg"] = bg
+        else:
+            split = lyrics_plus.split_inline_backing_vocal(line)
+            if split is not line and split.get("bg") and p_end is not None and "end" not in split["bg"]:
+                split["bg"] = {**split["bg"], "end": p_end}
+            line = split
         voice = (p.get(TTM + "agent") or part_voice.get(p) or "").strip()
         if voice:
             line["voice"] = GROUP_VOICE if voice in groups else voice
-        line.update({k: v for k, v in extra.get(p.get(ITUNES + "key"), {}).items() if v})
+        meta = {k: v for k, v in extra.get(p.get(ITUNES + "key"), {}).items() if v}
+        if inline_trans and "trans" not in meta and line["text"] and inline_trans != line["text"]:
+            meta["trans"] = inline_trans
+        line.update(meta)
         lines.append(line)
-    synced = timing in ("word", "line") and any(l["t"] for l in lines)
+    synced = timing != "none" and any(l["t"] for l in lines)
     if synced:
         lines.sort(key=lambda l: l["t"])
     return {"synced": synced, "lines": lines}
 
 
 def fetch_betterlyrics(track: dict):
-    params = {"s": track["name"], "a": track["artists"].split(",")[0],
-              "d": round(track.get("durationMs", 0) / 1000)}
+    params = {"s": track["name"], "a": track["artists"].split(",")[0]}
+    dur = round(track.get("durationMs", 0) / 1000)
+    if dur > 0:
+        params["d"] = dur
     if track.get("album"):
         params["al"] = track["album"]
-    found = _get_json("https://lyrics-api.boidu.dev/getLyrics?" + urllib.parse.urlencode(params)) or {}
-    ttml = found.get("ttml") or ""
-    if not ttml.strip():
-        return None
-    try:
-        data = parse_ttml(ttml)
-    except ET.ParseError as e:
-        raise ValueError(f"BetterLyrics sent unreadable TTML: {e}") from e
-    return data if data["lines"] else None
+
+    def _parse(found: dict):
+        ttml = found.get("ttml") or ""
+        if not ttml.strip():
+            return None
+        try:
+            data = parse_ttml(ttml)
+        except ET.ParseError as e:
+            raise ValueError(f"BetterLyrics sent unreadable TTML: {e}") from e
+        return data if data["lines"] else None
+
+    return lyrics_plus.get_json_from_mirrors(
+        BETTERLYRICS_ENDPOINTS,
+        params,
+        _parse,
+        headers={**HEADERS, "Accept": "application/json"},
+        timeout=10,
+        miss_codes=(404, 204, 401),
+    )
 
 
 # ---- KuGou (KRC) ------------------------------------------------------------------
@@ -576,12 +756,17 @@ def translate_lines(texts: list[str], target: str) -> list[str]:
     return out
 
 
-FETCHERS = {"betterlyrics": fetch_betterlyrics, "lrclib": fetch_lrclib, "kugou": fetch_kugou, "qqmusic": fetch_qqmusic,
-            "ytmusic": fetch_ytmusic, "netease": fetch_netease}
+def fetch_lyrics_plus(track: dict):
+    return lyrics_plus.fetch_lyrics_plus(track, parse_ttml_fn=parse_ttml)
+
+
+FETCHERS = {"betterlyrics": fetch_betterlyrics, "lyricsplus": fetch_lyrics_plus, "lrclib": fetch_lrclib,
+            "kugou": fetch_kugou, "qqmusic": fetch_qqmusic, "ytmusic": fetch_ytmusic, "netease": fetch_netease}
 
 
 def _timed_per_word(data: dict | None) -> bool:
-    return bool(data and data.get("synced") and any(l.get("words") for l in data.get("lines", [])))
+    return bool(data and data.get("synced")
+                and any(l.get("words") or (l.get("bg") or {}).get("words") for l in data.get("lines", [])))
 
 
 def fetch_lyrics(track: dict, source: str = "auto"):
