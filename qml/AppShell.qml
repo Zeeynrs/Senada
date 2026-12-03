@@ -61,7 +61,7 @@ Item {
             return
         if (topLevel.indexOf(kind) >= 0 && stack.depth > 1)
             stack.pop(null, StackView.Immediate)
-        if (kind === "playlist" || kind === "album" || kind === "liked" || kind === "offline" || kind === "local")
+        if (kind === "playlist" || kind === "album" || kind === "dailymix" || kind === "liked" || kind === "offline" || kind === "local")
             stack.push(collectionComp, { kind: kind, itemId: itemId })
         else if (kind === "artist")
             stack.push(artistComp, { itemId: itemId })

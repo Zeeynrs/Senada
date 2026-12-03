@@ -948,4 +948,17 @@ ID = {
     "Emerald": "Zamrud",
     "Show streak / peak hour tile": "Tampilkan kotak streak / jam tersibuk",
     "{n} days": "{n} hari",
+    # Daily Mixes on Home (dailymix.py)
+    "Daily Mix {n}": "Mix Harian {n}",
+    "Your daily mixes": "Mix harian",
+    "Made from what you play most, new every day": "Dari lagu yang paling sering kamu putar, baru setiap hari",
+    "Loading your daily mixes…": "Memuat mix harian…",
+    "{names} and more": "{names} dan lainnya",
+    "Made for you": "Dibuat untukmu",
+    "Made today from the songs you play most, with songs like them. A new mix comes tomorrow.": "Dibuat hari ini dari lagu yang paling sering kamu putar, ditambah lagu yang mirip. Besok ada mix baru.",
+    "This Daily Mix has made way for today's mixes. Open them on Home.": "Mix Harian ini sudah berganti dengan mix hari ini. Buka di Beranda.",
+    "Daily Mixes are not available.": "Mix Harian tidak tersedia.",
+    "Save as playlist": "Simpan sebagai playlist",
+    "Saved as “{name}”": "Disimpan sebagai “{name}”",
+    "No songs to save": "Tidak ada lagu untuk disimpan",
 }

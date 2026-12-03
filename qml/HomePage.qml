@@ -15,6 +15,9 @@ Item {
     // what the "now playing" card offers: the current track, else the last one played
     readonly property bool live: !!player.state.hasTrack
     readonly property var resume: live ? player.state : (library.recent.length > 0 ? library.recent[0] : null)
+    // today's Daily Mixes; none (no shelf) until there is enough listening history
+    readonly property var mixes: typeof dailyMixes === "undefined" ? [] : dailyMixes.mixes
+    readonly property bool mixesLoading: typeof dailyMixes !== "undefined" && dailyMixes.loading
 
     ListView {
         id: flick
@@ -232,6 +235,37 @@ Item {
                 }
             }
 
+            // ---- Daily Mixes: made each day from what the user plays most (senada/dailymix.py) ----
+            Column {
+                id: mixShelf
+                objectName: "dailyMixShelf"
+                width: parent.width
+                visible: page.mixes.length > 0 || page.mixesLoading
+                spacing: 6
+                Carousel {
+                    width: parent.width
+                    visible: page.mixes.length > 0
+                    title: I18n.t("Your daily mixes")
+                    subtitle: I18n.t("Made from what you play most, new every day")
+                    items: page.mixes
+                    cardDelegate: Component { MixCard { width: 188; item: modelData } }
+                }
+                RowLayout {
+                    visible: page.mixes.length === 0
+                    spacing: 12
+                    BusyIndicator {
+                        running: mixShelf.visible && page.mixes.length === 0
+                        visible: running
+                        implicitWidth: 28; implicitHeight: 28
+                    }
+                    Label {
+                        text: I18n.t("Loading your daily mixes…")
+                        color: Theme.dim
+                        font.pixelSize: 14
+                    }
+                }
+            }
+
             // ---- YouTube Music shelves -----------------------------------------------------
             Column {
                 width: parent.width
@@ -316,6 +350,92 @@ Item {
                 spacing: 1
                 Label { Layout.fillWidth: true; text: qa.title; font.pixelSize: 14; font.weight: Font.Bold; elide: Text.ElideRight }
                 Label { Layout.fillWidth: true; text: qa.subtitle; color: Theme.dim; font.pixelSize: 12; elide: Text.ElideRight }
+            }
+        }
+    }
+
+    // a Daily Mix on the Home shelf: its cover collage, name and main artists; opens like a playlist
+    component MixCard: Item {
+        id: mc
+        property var item: ({})
+        readonly property real side: width - 24
+        implicitHeight: mcCol.implicitHeight + 26
+
+        HoverHandler { id: mcHover; cursorShape: Qt.PointingHandCursor }
+        MouseArea { anchors.fill: parent; onClicked: Nav.go("dailymix", mc.item.id) }
+        Accessible.role: Accessible.Button
+        Accessible.name: (mc.item.name || "") + ", " + (mc.item.subtitle || "")
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 4
+            radius: 16
+            color: mcHover.hovered ? Theme.hover : "transparent"
+            border.color: mcHover.hovered ? Theme.lineStrong : Theme.line
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+
+        Column {
+            id: mcCol
+            x: 12; y: 12
+            width: mc.side
+            spacing: 3
+
+            Item {
+                width: parent.width
+                height: width
+                DailyMixCover {
+                    anchors.fill: parent
+                    covers: mc.item.covers || []
+                    fallback: mc.item.image || ""
+                    number: mc.item.number || 1
+                }
+                AbstractButton {
+                    id: mixPlay
+                    visible: mcHover.hovered
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.margins: 8
+                    implicitWidth: 40; implicitHeight: 40
+                    hoverEnabled: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: player.playContext(mc.item.uri, "")
+                    background: Rectangle {
+                        radius: 20
+                        color: mixPlay.hovered ? (Theme.accented ? Theme.primary : "#ffffff") : Qt.rgba(0, 0, 0, 0.7)
+                        Behavior on color { ColorAnimation { duration: 100 } }
+                    }
+                    contentItem: Item {
+                        Icon {
+                            anchors.centerIn: parent
+                            glyph: "play"
+                            size: 20
+                            color: mixPlay.hovered ? (Theme.accented ? Theme.primaryText : "#000000") : "#ffffff"
+                        }
+                    }
+                    ToolTip.visible: hovered
+                    ToolTip.text: I18n.t("Play")
+                    ToolTip.delay: 500
+                }
+            }
+            Item { width: 1; height: 8 }
+            Label {
+                width: parent.width
+                text: mc.item.name || ""
+                elide: Text.ElideRight
+                font.pixelSize: 14
+                font.weight: Font.Bold
+            }
+            Label {
+                width: parent.width
+                height: Math.ceil(fontMetrics.lineSpacing * 2)  // two lines, so the cards line up
+                text: mc.item.subtitle || ""
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                color: Theme.dim
+                font.pixelSize: 12
+                FontMetrics { id: fontMetrics; font.pixelSize: 12 }
             }
         }
     }

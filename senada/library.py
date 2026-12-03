@@ -198,6 +198,7 @@ class Library(QObject):
         self._discover_at = 0.0
         self._artist_ids = {}      # normalised name -> artist id found by findArtist()
         self._artist_request = 0
+        self.dailymixes = None     # set by main: the Daily Mixes, made again when Home loads
         session.changed.connect(self.meChanged)
         if player is not None:
             player.likedChanged.connect(lambda *_: self._bump_liked())
@@ -320,6 +321,8 @@ class Library(QObject):
         self._home = {**self._home, "loading": True, "error": ""}
         self.homeChanged.emit()
         self.meChanged.emit()
+        if self.dailymixes is not None:
+            self.dailymixes.refresh()
 
         def ok(sections):
             for s in sections:
@@ -827,6 +830,20 @@ class Library(QObject):
         if self.player is not None:
             self.player.replaceMatch(track["uri"], patch)
         self.toast.emit(tr("Using “{name}” for this song", name=cand.get("name", "")))
+
+    @Slot("QVariantMap")
+    def saveAsPlaylist(self, info):
+        """Keep a page made for today (a Daily Mix) as an own playlist, named with its date."""
+        info = dict(info)
+        tracks = [dict(t) for t in info.get("tracks") or []]
+        if not tracks:
+            self.toast.emit(tr("No songs to save"))
+            return
+        name = " • ".join(x for x in (info.get("name") or tr("Playlist"), info.get("date", "")) if x)
+        pid = self.store.create_playlist(name, tracks, description=info.get("subtitle", ""))
+        self._refresh_playlists()
+        self.toast.emit(tr("Saved as “{name}”", name=name))
+        self.playlistCreated.emit(pid)
 
     @Slot(str)
     def importLink(self, link):

@@ -13,6 +13,7 @@ Item {
     property bool canSave: false     // catalog album/playlist/artist: heart = keep in the library
     property bool saved: false
     property bool canImport: false   // another service's page: copy into an own playlist
+    property string importText: I18n.t("Import to Library")
     property bool isLocal: false     // own playlist: rename / delete
     property bool canSync: false     // imported playlist with source link
     property bool canExport: false   // has tracks to export to M3U
@@ -60,10 +61,19 @@ Item {
 
             Cover {
                 anchors.fill: parent
+                visible: !h.info.covers
                 radius: 12
                 round: h.round
-                source: h.art
+                source: h.info.covers ? "" : h.art
                 fallbackIcon: h.fallbackIcon
+            }
+            DailyMixCover {
+                anchors.fill: parent
+                visible: !!h.info.covers
+                radius: 12
+                covers: h.info.covers || []
+                fallback: h.art
+                number: h.info.number || 1
             }
         }
 
@@ -105,7 +115,7 @@ Item {
                 wrapMode: Text.WordWrap
             }
             Label {
-                text: h.info.kind === "playlist"
+                text: h.info.kind === "playlist" || h.info.kind === "dailymix"
                       ? (h.info.subtitle || "") + (h.info.tracks ? " • " + I18n.n("{n} song", "{n} songs", h.info.tracks.length) : "")
                       : h.info.kind === "artist" ? "" : (h.info.subtitle || "")
                 visible: text !== ""
@@ -186,7 +196,7 @@ Item {
                 NButton {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: h.canImport && !h.loading
-                    text: I18n.t("Import to Library")
+                    text: h.importText
                     iconName: "download"
                     onClicked: h.importRequested()
                 }

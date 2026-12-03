@@ -1,6 +1,7 @@
 """One place that knows where each collection comes from.
 
 kinds without id: liked (Liked Songs), offline (downloaded songs, see downloads.py)
+dailymix: <date>-<n> -> one of today's Daily Mixes on Home (dailymix.py)
 ids:  local-xxxx -> own playlist (LocalStore)
       sp-, am-, dz-, td-, sc-xxxx -> a public playlist/album of Spotify, Apple Music, Deezer,
                  TIDAL or SoundCloud (imports.py)
@@ -22,6 +23,7 @@ class Catalog:
     def __init__(self, store: LocalStore):
         self.store = store
         self.downloads = None  # set by main: the "Offline songs" page
+        self.dailymixes = None  # set by main: the Daily Mixes (dailymix.py)
         self._cache = {}
         self._lock = threading.Lock()
 
@@ -81,6 +83,10 @@ class Catalog:
             if self.downloads is None:
                 raise LookupError(tr("Downloads are not available."))
             return self.downloads.page()
+        if kind == "dailymix":
+            if self.dailymixes is None:
+                raise LookupError(tr("Daily Mixes are not available."))
+            return self.dailymixes.page(cid)
         if kind == "playlist" and cid.startswith("local-"):
             return self.local_page(cid)
         imported = imports.from_collection_id(cid)

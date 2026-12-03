@@ -123,6 +123,15 @@ class PlayLog:
             "per": {r[0]: round(r[1] / 60000) for r in per},
         }
 
+    def track_plays(self, since: float, limit: int) -> list[tuple[dict, int]]:
+        """The YouTube Music songs played most since `since`, as (song, plays), for the Daily Mixes."""
+        rows = self._rows("""SELECT uri, MAX(name), MAX(artists), MAX(album), MAX(image), MAX(duration_ms), COUNT(*) AS n
+            FROM plays WHERE at >= ? AND uri LIKE 'yt:track:%' GROUP BY uri
+            ORDER BY n DESC, MAX(at) DESC LIMIT ?""", (since, limit))
+        return [({"uri": r[0], "id": r[0].split(":", 2)[2], "name": r[1] or "", "artists": r[2] or "",
+                  "album": r[3] or "", "imageSmall": r[4] or "", "image": r[4] or "", "durationMs": r[5] or 0},
+                 int(r[6])) for r in rows]
+
     def streaks(self, today: datetime.date | None = None) -> tuple[int, int]:
         """Return (current_streak_days, longest_streak_days) across all recorded local play dates."""
         return self.streak_status(today)[:2]

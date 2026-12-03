@@ -8,6 +8,7 @@ Column {
     property string subtitle
     property var items: []
     property real cardWidth: 188
+    property Component cardDelegate: defaultCard  // a card for each item (modelData)
     property alias scrollOffset: list.contentX
 
     visible: items.length > 0
@@ -46,6 +47,11 @@ Column {
         }
     }
 
+    Component {
+        id: defaultCard
+        Card { width: c.cardWidth; item: modelData }
+    }
+
     ListView {
         id: list
         width: parent.width
@@ -59,7 +65,7 @@ Column {
         // arrows and horizontal touchpad swipes move the shelf instead
         interactive: false
         cacheBuffer: 600
-        delegate: Card { width: c.cardWidth; item: modelData }
+        delegate: c.cardDelegate
 
         function flickTo(dir) {
             const target = Math.max(0, Math.min(contentWidth - width, contentX + dir * width * 0.8))

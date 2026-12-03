@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs as Dialogs
 import QtQuick.Layouts
 
-// Playlist, album, liked songs and offline (downloaded) songs.
+// Playlist, album, Daily Mix, liked songs and offline (downloaded) songs.
 Item {
     id: page
     property string kind
@@ -64,6 +64,8 @@ Item {
     // a page of another service (Spotify, Apple Music, Deezer, TIDAL, SoundCloud: senada/imports.py)
     readonly property bool isImported: /^(sp|am|dz|td|sc)-/.test(itemId)
     readonly property bool isOffline: kind === "offline"
+    // one of today's Daily Mixes (senada/dailymix.py): kept by saving it as an own playlist
+    readonly property bool isDailyMix: kind === "dailymix"
     // how many of these songs are downloaded, for the "download all" button
     readonly property int downloadedCount: (downloads.revision, downloads.downloadedCount(tracks.map(t => t.uri)))
 
@@ -158,13 +160,14 @@ Item {
             info: page.info
             loading: page.loading
             fallbackIcon: page.kind === "liked" ? "heart" : page.isOffline ? "downloaded" : "note"
-            canSave: page.kind !== "liked" && !page.isOffline && !page.isLocal && !page.isImported && !page.info.error
+            canSave: page.kind !== "liked" && !page.isOffline && !page.isLocal && !page.isImported && !page.isDailyMix && !page.info.error
             canDownload: !page.isOffline && page.kind !== "local" && !page.info.error && page.tracks.length > 0
             downloadedCount: page.downloadedCount
             trackCount: page.tracks.length
             partCount: (player.partsRevision, player.countWithParts(page.tracks.map(t => t.uri || "")))
             saved: (library.savedRevision, library.isSaved(page.kind, page.itemId))
-            canImport: page.isImported && (page.info.tracks || []).length > 0
+            canImport: (page.isImported || page.isDailyMix) && (page.info.tracks || []).length > 0
+            importText: page.isDailyMix ? I18n.t("Save as playlist") : I18n.t("Import to Library")
             isLocal: page.isLocal
             canSync: page.kind === "playlist" && page.isLocal && !!page.info.source
             canExport: !page.info.error && page.tracks.length > 0
@@ -172,7 +175,7 @@ Item {
             onShuffleAll: page.shuffleAll()
             onPlayParts: player.playFavoriteParts(page.showingGroups ? page.tracks : page.shown)
             onSaveToggled: library.toggleSaved(page.info)
-            onImportRequested: library.importCollection(page.info)
+            onImportRequested: page.isDailyMix ? library.saveAsPlaylist(page.info) : library.importCollection(page.info)
             onDownloadAll: downloads.download(page.tracks)
             onRenameRequested: Nav.renamePlaylist(page.itemId, page.info.name)
             onDeleteRequested: Nav.deletePlaylist(page.itemId, page.info.name)

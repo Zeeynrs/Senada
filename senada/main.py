@@ -18,6 +18,7 @@ from .downloads import Downloads
 from .discord import DiscordPresence
 from .backup import Backup
 from .crossfade import CrossfadeEngine
+from .dailymix import DailyMixes
 from .localfiles import LocalFiles
 from .plays import PlayTracker
 from .remote import Remote
@@ -137,6 +138,8 @@ def main():
     updater.restartRequested.connect(request_restart)
     plays = PlayTracker(player)          # what is heard, and for how long
     stats = Stats(plays, player)         # Your stats
+    daily_mixes = DailyMixes(worker, store, stats.log)  # Home's Daily Mixes, made once a day
+    catalog.dailymixes = library.dailymixes = daily_mixes
     scrobbler = Scrobbler(plays, settings, worker)  # Last.fm / Libre.fm
     scrobbler.toast.connect(session.toast)
     remote = Remote(player, settings, lyrics)    # the phone remote (off until switched on)
@@ -159,6 +162,7 @@ def main():
         player.save_playback_state()
         plays.flush()  # the song playing now counts too
         stats.close()
+        daily_mixes.close()
         remote.close()
         images.close()
         audio_engine.quit()
@@ -180,6 +184,7 @@ def main():
         ctx.setContextProperty(name, obj)
     ctx.setContextProperty("lyricSearch", lyric_search)
     ctx.setContextProperty("videos", music_videos)
+    ctx.setContextProperty("dailyMixes", daily_mixes)
     engine.load(str(ROOT / "qml" / "Main.qml"))
     if not engine.rootObjects():
         sys.exit("Senada: the interface could not be loaded (see the QML messages above)")
