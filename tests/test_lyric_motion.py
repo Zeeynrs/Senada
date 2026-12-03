@@ -291,13 +291,18 @@ sys.exit(app.exec())
 
 FOOTER_SCRIPT = r'''
 import sys
+import time
 from pathlib import Path
-from PySide6.QtCore import QPointF, QRectF, Qt, QUrl
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlComponent, QQmlEngine
 from PySide6.QtQuick import QQuickWindow
+from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
 
+# Match senada/main.py so host desktop QQC2 styles (e.g. KDE Breeze) cannot
+# inject foreign C++ QQuickItem subclasses into BusyIndicator.
+QQuickStyle.setStyle("Basic")
 app = QGuiApplication([])
 engine = QQmlEngine()
 base = QUrl.fromLocalFile(str(Path(sys.argv[1]) / "lyrics_footer_test.qml"))
@@ -310,6 +315,12 @@ def create(data):
     assert instance is not None, component.errorString()
     components.append(component)
     return instance
+
+def wait_for(condition, message, timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, message
+        QTest.qWait(20)
 
 stubs = create(b"""
 import QtQuick
@@ -357,21 +368,24 @@ def descendants(item):
 def bounds(item):
     return QRectF(item.mapToScene(QPointF()), item.size())
 
-QTest.qWait(100)
+wait_for(lambda: len(window.contentItem().childItems()) >= 2, "panels did not load")
 for width in (240, 850):
     window.setProperty("panelWidth", width)
-    QTest.qWait(50)
     for name in ("view", "sidebar"):
         panel = next(item for item in window.contentItem().childItems() if item.objectName() == name)
+        wait_for(lambda: abs(panel.width() - width) < 1, (name, width, panel.width()))
         items = list(descendants(panel))
         source = next(item for item in items if item.metaObject().className().startswith("LyricsSourceButton_"))
         earlier = next(item for item in items if item.property("iconName") == "previous")
         timing = earlier.parentItem()
         share = next(item for item in items if item.property("iconName") == "share")
+        wait_for(lambda: bounds(source).width() > 0 and bounds(timing).width() > 0 and bounds(share).width() > 0,
+                 (name, width, "footer controls did not lay out"))
+        wait_for(lambda: (bounds(source).bottom() <= bounds(timing).top()) == (width == 240),
+                 (name, width, bounds(source), bounds(timing)))
         assert bounds(panel).contains(bounds(source)), (name, width, bounds(source))
         for controls in (timing, share):
             assert not bounds(source).intersects(bounds(controls)), (name, width, bounds(source), bounds(controls))
-        assert (bounds(source).bottom() <= bounds(timing).top()) == (width == 240), (name, width)
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, bounds(earlier).center().toPoint())
         assert lyrics.property("offset") == -500, (name, width)
         later = next(item for item in items if item.property("iconName") == "next")
@@ -383,11 +397,13 @@ for width in (240, 850):
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, bounds(reset).center().toPoint())
         assert lyrics.property("offset") == 0, (name, width)
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, bounds(source).center().toPoint())
-        QTest.qWait(50)
         menu = next(item for item in source.children() if item.inherits("QQuickMenu"))
-        assert menu.property("opened"), (name, width)
+        wait_for(lambda: menu.property("opened"), (name, width, "source menu did not open"))
         menu.close()
-        QTest.qWait(50)
+        wait_for(lambda: not menu.property("opened"), (name, width, "source menu did not close"))
+window.close()
+del window, stubs, lyrics, components
+del engine
 print("FOOTER_OK")
 '''
 

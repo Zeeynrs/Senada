@@ -56,10 +56,14 @@ class Server(unittest.TestCase):
         self.player = FakePlayer()
         self.settings = Settings(remote=False, remote_key="")
         self.r = remote.Remote(self.player, self.settings)
-        self.addCleanup(self.r.close)
+        self.addCleanup(self._close_remote)
         self.r.enabled = True
         self.base = f"http://127.0.0.1:{self.r._port}"
         self.key = self.settings["remote_key"]
+
+    def _close_remote(self):
+        self.r.close()
+        APP.processEvents()
 
     def get(self, path):
         return urllib.request.urlopen(self.base + path, timeout=5)

@@ -18,10 +18,11 @@ except ImportError:  # pragma: no cover - the QML checks need Qt
 SCRIPT = r'''
 import sys
 import time
-from PySide6.QtCore import Property, QCoreApplication, QMetaObject, QObject, QPoint, QPointF, QTimer, Qt, Q_ARG, Q_RETURN_ARG, Signal, Slot
+from PySide6.QtCore import Property, QCoreApplication, QEvent, QMetaObject, QObject, QPoint, QPointF, QTimer, Qt, Q_ARG, Q_RETURN_ARG, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QVector3D, QWheelEvent
 from PySide6.QtQml import QQmlApplicationEngine, QQmlProperty
 from PySide6.QtQuick import QQuickItem, QQuickWindow  # noqa: F401
+from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtTest import QTest
 
 def song(n):
@@ -177,6 +178,7 @@ class Effects(QObject):
     @Property(bool, notify=changed)
     def karaoke(self): return False
 
+QQuickStyle.setStyle("Basic")
 app = QGuiApplication([])
 engine = QQmlApplicationEngine()
 # (kept in names: an object only the QML context holds is collected by Python and reads as null)
@@ -198,6 +200,12 @@ def find(name):
     found = window.findChild(QObject, name)
     assert found is not None, name
     return found
+
+def wait_for(condition, message, timeout=4.0):
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, message
+        QTest.qWait(20)
 
 def visible_items(item):
     if item.isVisible():
@@ -275,16 +283,26 @@ def verify():
         assert find("deskQueue").property("count") == 3
 
         # the songs in the queue can be dragged into another order, and clicked to play
+        queue = find("deskQueue")
         def rows():
+            # Walk only the ListView's contentItem and skip cache-buffer delegates
+            # that are still incubating (0x0 geometry or unset modelData).
             out = []
-            def walk(item):
-                if item.objectName() == "deskQueueRow" and item.isVisible():
-                    c = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
-                    out.append((item.property("track")["name"], c.y(), c.x()))
-                for child in item.childItems():
-                    walk(child)
-            walk(window.contentItem())
+            content = queue.property("contentItem")
+            if content is None:
+                return out
+            for item in content.childItems():
+                if item.objectName() != "deskQueueRow" or not item.isVisible() or item.height() <= 0:
+                    continue
+                track = item.property("track")
+                if not isinstance(track, dict) or "name" not in track:
+                    continue
+                c = item.mapToScene(QPointF(item.width() / 2, item.height() / 2))
+                out.append((track["name"], c.y(), c.x()))
             return sorted(out, key=lambda r: r[1])
+        def row_named(name):
+            wait_for(lambda: any(r[0] == name for r in rows()), f"queue row {name!r} not ready")
+            return next(r for r in rows() if r[0] == name)
         def drag(x, y0, y1):
             QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(x), int(y0)))
             for i in range(1, 13):
@@ -292,34 +310,39 @@ def verify():
             QTest.qWait(60)
             QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(x), int(y1)), 15)
             QTest.qWait(250)
+        wait_for(lambda: [r[0] for r in rows()] == ["Song 1", "Song 2", "Song 3"], "initial queue rows")
         before = rows()
         assert [r[0] for r in before] == ["Song 1", "Song 2", "Song 3"], before
         step = before[1][1] - before[0][1]
         drag(before[0][2], before[0][1], before[0][1] + 2 * step)
         assert player.moves == [(0, 2)], player.moves
+        wait_for(lambda: [r[0] for r in rows()] == ["Song 2", "Song 3", "Song 1"], "reordered queue rows")
         assert [r[0] for r in rows()] == ["Song 2", "Song 3", "Song 1"], rows()
         # a small wobble is not a move; the rows are back in their places
         r = rows()[1]
         drag(r[2], r[1], r[1] + step * 0.3)
         assert len(player.moves) == 1, player.moves
         # (the shelf's tilt draws the rows a fraction of a pixel nearer or further apart by height)
+        wait_for(lambda: all(abs((b[1] - a[1]) - step) < 1.5 for a, b in zip(rows(), rows()[1:])),
+                 "rows did not settle after small drag")
         gaps = [b[1] - a[1] for a, b in zip(rows(), rows()[1:])]
         assert all(abs(g - step) < 1.5 for g in gaps), (gaps, step)
         r = rows()[1]
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(r[2]), int(r[1])))
-        QTest.qWait(50)
-        assert player.skips == [2], player.skips
+        wait_for(lambda: player.skips == [2], f"row click did not skip: {player.skips}")
         player.skips.clear()
         # The queue scrolls on exposed rows and gives the foreground album card its own clicks.
         shelf = find("deskShelf")
-        queue = find("deskQueue")
         short_h = shelf.height()
         player._queue = [song(n) for n in range(1, 25)]
         player.queueChanged.emit()
 
         # The reference is cropped. Measure the two panels from the middle card in the full view.
+        desk = find("desk")
         window.resize(2560, 1377)
-        QTest.qWait(50)
+        wait_for(lambda: desk.width() == 2560 and desk.height() == 1377, "desk did not resize to 2560x1377")
+        wait_for(lambda: find("deskSidePanel").height() == 816 and abs(queue.height() - (9 * 56 - 2)) <= 1,
+                 (find("deskSidePanel").height(), queue.height()))
         card_top_left = center_card().mapToScene(QPointF())
         shelf_corner = shelf.mapToScene(QPointF(0, -10)) - card_top_left
         lyrics_grip = QPointF(center(find("deskLyricsHead"), 0)) - card_top_left
@@ -329,12 +352,24 @@ def verify():
         assert abs(queue.height() - (9 * 56 - 2)) <= 1, queue.height()
         window.resize(1280, 800)
         session.deskQueuePos = [0.52, 0.3]
-        QTest.qWait(50)
+        wait_for(lambda: desk.width() == 1280 and desk.height() == 800
+                 and queue.property("count") == 24 and shelf.height() > short_h
+                 and 0 < queue.height() <= 9 * 56 and shelf.x() < 1280,
+                 (desk.width(), desk.height(), queue.property("count"), shelf.x(), shelf.height(), queue.height()))
         assert queue.property("count") == 24 and shelf.height() > short_h
         assert 0 < queue.height() <= 9 * 56
-        r = next(r for r in rows() if r[0] == "Song 4")
-        overlap = QPoint(int(r[2]), int(r[1]))
         flow = find("deskFlow")
+        def song4_overlap():
+            rs = [r for r in rows() if r[0] == "Song 4"]
+            if not rs:
+                return None
+            pt = QPoint(int(rs[0][2]), int(rs[0][1]))
+            card = center_card()
+            if 0 <= pt.x() < 1280 and 0 <= pt.y() < 800 and card.contains(card.mapFromScene(QPointF(pt))):
+                return pt
+            return None
+        wait_for(lambda: song4_overlap() is not None, "Song 4 did not overlap center card after resize")
+        overlap = song4_overlap()
         main_card = center_card()
         assert main_card.contains(main_card.mapFromScene(QPointF(overlap))), overlap
         assert shelf.z() < flow.z()
@@ -344,56 +379,50 @@ def verify():
         exposed = queue.mapToScene(QPointF(queue.width() - 10, queue.height() - 4)).toPoint()
         assert not over_cover(exposed), exposed
         wheel(exposed, -120)
-        QTest.qWait(400)
+        wait_for(lambda: queue.property("contentY") > queue.property("originY"), "queue did not scroll on exposed row")
         assert queue.property("contentY") > queue.property("originY") and center_card().property("offset") == 0
         session.deskQueuePos = []
         QTest.qWait(340)
         scroll_point = center(queue)
         for _ in range(12):
             wheel(scroll_point, -120)
-        QTest.qWait(400)
+        wait_for(lambda: queue.property("atYEnd"), f"queue did not reach end: {queue.property('contentY')}")
         assert queue.property("atYEnd"), queue.property("contentY")
         wheel(scroll_point, -120)
         assert player.skips == [] and player.backs == [], (player.skips, player.backs)
-        r = next(r for r in rows() if r[0] == "Song 24")
+        r = row_named("Song 24")
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(r[2]), int(r[1])))
-        QTest.qWait(50)
-        assert player.skips == [24], player.skips
+        wait_for(lambda: player.skips == [24], f"Song 24 click did not skip: {player.skips}")
         player.skips.clear()
-        r = next(r for r in rows() if r[0] == "Song 21")
+        r = row_named("Song 21")
         drag(r[2], r[1], r[1] + 56)
         assert player.moves[-1] == (20, 21), player.moves
         for _ in range(12):
             wheel(scroll_point, 120)
-        QTest.qWait(400)
+        wait_for(lambda: queue.property("atYBeginning"), f"queue did not reach top: {queue.property('contentY')}")
         assert queue.property("atYBeginning"), queue.property("contentY")
         wheel(scroll_point, 120)
         assert player.skips == [] and player.backs == [], (player.skips, player.backs)
-        r = next(r for r in rows() if r[0] == "Song 4")
+        r = row_named("Song 4")
         start = QPoint(int(r[2]), int(r[1]))
         bottom = queue.mapToScene(QPointF(queue.width() / 2, queue.height() - 2)).toPoint()
         drop = QPoint(start.x(), bottom.y())
         QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, start)
         for step in range(1, 7):
             QTest.mouseMove(window, start + QPoint(0, round((drop.y() - start.y()) * step / 6)), 20)
-        for _ in range(100):
-            if queue.property("atYEnd"):
-                break
-            QTest.qWait(25)
+        wait_for(lambda: queue.property("atYEnd"), "drag auto-scroll did not reach end")
         QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, drop)
-        QTest.qWait(50)
-        assert player.moves[-1] == (3, 23) and player._queue[-1] == song(4), player.moves
+        wait_for(lambda: player.moves[-1] == (3, 23) and player._queue[-1] == song(4), f"drop move failed: {player.moves}")
         session.deskQueuePos = []
         player._queue = [song(n) for n in (2, 3, 1)]
         player.queueChanged.emit()
-        QTest.qWait(50)
+        wait_for(lambda: queue.property("count") == 3, "queue did not shrink back to 3")
 
         # the round button turns autoplay on and off
         auto = find("deskAutoplay")
         c = auto.mapToScene(QPointF(auto.width() / 2, auto.height() / 2))
         QTest.mouseClick(window, Qt.LeftButton, Qt.NoModifier, QPoint(int(c.x()), int(c.y())))
-        QTest.qWait(30)
-        assert player.autoplay is True
+        wait_for(lambda: player.autoplay is True, "autoplay button did not toggle")
 
         # both panels return independently to their home at this window size too
         shelf = find("deskShelf")
@@ -601,14 +630,15 @@ def verify():
         # searching asks the library and lists what it finds, songs on this computer first
         results = find("deskResults")
         QMetaObject.invokeMethod(results, "run", Q_ARG("QVariant", "  some song "))
-        QTest.qWait(50)
+        wait_for(lambda: results.property("visible") and len(results.property("tracks").toVariant()) == 3,
+                 "search results did not load")
         assert library.queries == ["some song"], library.queries
         assert results.property("visible")
         assert [t["uri"] for t in results.property("tracks").toVariant()] == ["yt:track:s5", "yt:track:s7", "yt:track:s8"]
 
         # picking one plays the list from there and closes the results
         QMetaObject.invokeMethod(results, "play", Q_ARG("QVariant", 1))
-        QTest.qWait(50)
+        wait_for(lambda: not results.property("visible"), "search results did not close")
         assert player.started == [(["yt:track:s5", "yt:track:s7", "yt:track:s8"], 1)], player.started
         assert not results.property("visible")
 
@@ -617,13 +647,11 @@ def verify():
         field.forceActiveFocus()
         field.setProperty("text", "abc")
         QTest.keyClick(window, Qt.Key_Escape)
-        QTest.qWait(20)
-        assert field.property("text") == "", field.property("text")
+        wait_for(lambda: field.property("text") == "", f"Escape did not clear search: {field.property('text')}")
         assert window.property("escapes") == 0
         # with nothing left to clear, Escape goes on to the shell
         QTest.keyClick(window, Qt.Key_Escape)
-        QTest.qWait(20)
-        assert window.property("escapes") == 1
+        wait_for(lambda: window.property("escapes") == 1, f"Escape did not reach shell: {window.property('escapes')}")
         assert not problems, problems  # no QML warnings from the desktop view's own files
         print("DESK_OK")
         app.quit()
@@ -691,7 +719,11 @@ def verify_orbit():
         app.exit(1)
 
 QTimer.singleShot(200, verify_orbit if orbit_test else verify)
-sys.exit(app.exec())
+ret = app.exec()
+window.close()
+del window
+del engine
+sys.exit(ret)
 '''
 
 

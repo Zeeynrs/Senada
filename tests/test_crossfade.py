@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from PySide6.QtCore import QCoreApplication, QObject, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Signal
 
 from senada import effects as fx
 from senada.crossfade import CrossfadeEngine
@@ -48,6 +48,12 @@ class Crossfade(unittest.TestCase):
         self.xf.trackEnded.connect(lambda: self.events.append("ended"))
         self.xf.positionChanged.connect(lambda ms: self.events.append(ms))
         self.xf.set_volume(80)
+
+    def tearDown(self):
+        self.xf.quit()
+        for _ in range(3):
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            APP.processEvents()
 
     def test_off_means_gapless_with_one_mpv(self):
         self.xf.queue_next("song2")

@@ -32,12 +32,14 @@ from PySide6.QtCore import QObject, QPointF, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlEngine
 from PySide6.QtTest import QTest
-from senada import engine, instance, main
+from senada import engine, instance, main, ytmusic
 
 instance.server_name = lambda: "senada-test-" + uuid.uuid4().hex
 engine.AudioEngine._start_mpv = lambda self: None
+engine.AudioEngine.probe_audio_devices = lambda self: []
 main.Player.start = lambda self: None
 main.Updater.check = lambda *args: None
+ytmusic.home = lambda: []
 SPLIT = %r
 set_window = main.Session.set_window
 
@@ -47,6 +49,14 @@ def install(session, window):
     updater = QQmlEngine.contextForObject(window).contextProperty("updater")
 
     def find(name):
+        # Walk the live visual tree so detached Loader pages pending deleteLater()
+        # are skipped without calling findChildren() on dying QQuickItems.
+        todo = [window.contentItem()]
+        while todo:
+            item = todo.pop()
+            if item.objectName() == name:
+                return item
+            todo.extend(item.childItems())
         return window.findChild(QObject, name)
 
     def wait_for(condition, message):
@@ -60,6 +70,7 @@ def install(session, window):
             shell.navigate("settings", "", False)
             wait_for(lambda: window.findChild(QObject, "settingsDialog") is not None, "Settings did not open")
             dialog = window.findChild(QObject, "settingsDialog")
+            wait_for(lambda: dialog.property("opened"), "Settings dialog did not finish opening")
             keys = [s["key"] for s in dialog.property("sections").toVariant()]
             assert len(keys) == len(set(keys)) >= 15, keys
             assert "updates" in keys and "whatsnew" not in keys, keys
@@ -71,7 +82,7 @@ def install(session, window):
                              f"{key} does not open its own page")
                     others = lambda: [k for k in SPLIT if k != key and window.findChild(QObject, "page-" + k)]
                     wait_for(lambda: not others(), f"{key} also shows {others()}")
-                QTest.qWait(30)
+                QTest.qWait(10)
 
             shell.navigate("settings", "whatsnew", False)
             assert dialog.property("section") == "updates", "The old What's new link should open Updates"
@@ -97,8 +108,11 @@ def install(session, window):
                 assert [s["key"] for s in matches] == ["updates"], (term, matches)
             search.setProperty("text", "")
             dialog.setProperty("section", "about")
-            wait_for(lambda: find("aboutWhatsNewLink") is not None, "About is missing its What's new link")
-            QTest.qWait(50)
+            wait_for(lambda: (link := find("aboutWhatsNewLink")) is not None
+                     and link.width() > 0 and link.height() > 0
+                     and link.y() > 0 and link.parentItem().x() > 0
+                     and dialog.property("opened"),
+                     "About is missing its What's new link")
             link = find("aboutWhatsNewLink")
             pos = link.mapToScene(QPointF(link.width() / 2, link.height() / 2)).toPoint()
             QTest.mouseClick(window, Qt.LeftButton, pos=pos)
@@ -109,7 +123,8 @@ def install(session, window):
             wait_for(lambda: window.findChild(QObject, "settingsDialog") is None, "Settings did not close")
             window.showNormal()
             window.resize(1000, 600)  # too short for every section at once
-            QTest.qWait(100)
+            wait_for(lambda: window.width() == 1000 and window.height() == 600
+                     and shell.width() == 1000 and shell.height() == 600, "Window did not resize")
             shell.navigate("settings", "about", False)
 
             def entry_for(key):  # made by a Repeater: found through the visual tree, not findChild
@@ -127,6 +142,8 @@ def install(session, window):
             def shown(key):
                 entry = entry_for(key)
                 flick = window.findChild(QObject, "sectionList")
+                if entry is None or flick is None or entry.height() <= 0 or flick.height() <= 0:
+                    return False
                 y = entry.mapToItem(flick, QPointF(0, 0)).y()
                 return 0 <= y and y + entry.height() <= flick.height()
             flick = window.findChild(QObject, "sectionList")

@@ -107,9 +107,16 @@ class DiskCache(unittest.TestCase):
     def wait_stored(self, cache):
         loop = QEventLoop()
         got = []
-        cache.stored.connect(lambda url: (got.append(url), loop.quit()))
-        QTimer.singleShot(10000, loop.quit)
-        loop.exec()
+        slot = lambda url: (got.append(url), loop.quit())
+        cache.stored.connect(slot)
+        timer = QTimer(singleShot=True, interval=10000)
+        timer.timeout.connect(loop.quit)
+        timer.start()
+        try:
+            loop.exec()
+        finally:
+            timer.stop()
+            cache.stored.disconnect(slot)
         return got
 
     def test_downloaded_once_then_loaded_from_disk_after_a_restart(self):
@@ -150,9 +157,16 @@ class DiskCache(unittest.TestCase):
     def wait_for(self, signal):
         loop = QEventLoop()
         got = []
-        signal.connect(lambda *args: (got.append(args), loop.quit()))
-        QTimer.singleShot(10000, loop.quit)
-        loop.exec()
+        slot = lambda *args: (got.append(args), loop.quit())
+        signal.connect(slot)
+        timer = QTimer(singleShot=True, interval=10000)
+        timer.timeout.connect(loop.quit)
+        timer.start()
+        try:
+            loop.exec()
+        finally:
+            timer.stop()
+            signal.disconnect(slot)
         return got
 
     def test_clear_deletes_the_saved_covers_and_says_how_much(self):

@@ -82,6 +82,7 @@ class StoppedMpv(unittest.TestCase):
     def make(self):
         with mock.patch.object(AudioEngine, "_start_mpv"), mock.patch("atexit.register"):
             e = AudioEngine()
+        self.addCleanup(lambda: (e._retry.stop(), e.sock.abort()))
         errors, states = [], []
         e.errorOccurred.connect(errors.append)
         e.stateChanged.connect(states.append)

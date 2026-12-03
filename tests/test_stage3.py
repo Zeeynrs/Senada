@@ -1,5 +1,6 @@
 import json
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -201,6 +202,7 @@ class RemoteQueueAndLyricsTests(unittest.TestCase):
 
     def tearDown(self):
         self.remote.close()
+        APP.processEvents()
 
     def _get(self, path):
         with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}") as resp:
@@ -231,7 +233,10 @@ class RemoteQueueAndLyricsTests(unittest.TestCase):
             )
             with urllib.request.urlopen(req) as r:
                 self.assertEqual(r.status, 200)
-        APP.processEvents()
+        deadline = time.monotonic() + 3
+        while len(self.player.calls) < 4 and time.monotonic() < deadline:
+            APP.processEvents()
+            time.sleep(0.01)
         self.assertEqual(self.player.calls, [
             ("skip", 1), ("remove_queue", 0), ("clear_queue", None), ("autoplay", True),
         ])

@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest import mock
 
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, QEvent
 
 from senada import effects as fx
 from senada.config import NO_WINDOW
@@ -257,6 +257,9 @@ class OneSenada(unittest.TestCase):
             self.assertTrue(shown)
         finally:
             first.close()
+            for _ in range(3):
+                QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+                APP.processEvents()
         self.assertFalse(ask_running_to_show(name))
 
 

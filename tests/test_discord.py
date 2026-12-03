@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest import mock
 
-from PySide6.QtCore import QCoreApplication, QEventLoop, QObject, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer
 
 from senada import discord as dc
@@ -126,6 +126,11 @@ class FakeDiscord(QObject):
     def activities(self):
         return [m["args"] for op, m in self.frames if op == dc.OP_FRAME and m.get("cmd") == "SET_ACTIVITY"]
 
+    def close(self):
+        if self.conn is not None:
+            self.conn.abort()
+        self.server.close()
+
 
 @mock.patch.multiple(dc, SETTLE_MS=20, MIN_INTERVAL_MS=50)
 class Protocol(unittest.TestCase):
@@ -134,6 +139,21 @@ class Protocol(unittest.TestCase):
         self.player = FakePlayer()
         self.settings = FakeSettings(discord_presence=True, discord_show_paused=False)
         self.keep = []
+        self.addCleanup(self._cleanup_qt)
+
+    def _cleanup_qt(self):
+        for obj in self.keep:
+            if isinstance(obj, FakeDiscord):
+                obj.close()
+        self.keep.clear()
+        for _ in range(3):
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            APP.processEvents()
+
+    def server(self, reject=False):
+        s = FakeDiscord(self.name, reject=reject)
+        self.keep.append(s)
+        return s
 
     def presence(self, paths=None):
         p = dc.DiscordPresence(self.player, self.settings, app_id="123456789", paths=paths or [self.name])
@@ -142,7 +162,7 @@ class Protocol(unittest.TestCase):
         return p
 
     def test_handshake_then_the_song(self):
-        server = FakeDiscord(self.name)
+        server = self.server()
         p = self.presence(paths=["senada-test-nothing-here", self.name])  # the first endpoint is skipped
         self.assertTrue(wait_for(lambda: server.activities()))
         self.assertEqual(server.frames[0], (dc.OP_HANDSHAKE, {"v": 1, "client_id": "123456789"}))
@@ -152,7 +172,7 @@ class Protocol(unittest.TestCase):
         self.assertEqual(args["activity"]["details"], SONG["name"])
 
     def test_pause_clears_and_nothing_is_sent_twice(self):
-        server = FakeDiscord(self.name)
+        server = self.server()
         self.presence()
         self.assertTrue(wait_for(lambda: server.activities()))
         self.player.stateChanged.emit()  # nothing visible changed
@@ -164,7 +184,7 @@ class Protocol(unittest.TestCase):
         self.assertNotIn("activity", server.activities()[1])
 
     def test_a_seek_redraws_the_bar(self):
-        server = FakeDiscord(self.name)
+        server = self.server()
         self.presence()
         self.assertTrue(wait_for(lambda: server.activities()))
         self.player.position = 200_000
@@ -174,7 +194,7 @@ class Protocol(unittest.TestCase):
         self.assertAlmostEqual(time.time() - ts["start"], 200, delta=2)
 
     def test_turning_it_off_clears_the_status(self):
-        server = FakeDiscord(self.name)
+        server = self.server()
         p = self.presence()
         self.assertTrue(wait_for(lambda: server.activities()))
         p.enabled = False
@@ -184,14 +204,14 @@ class Protocol(unittest.TestCase):
         self.assertFalse(self.settings["discord_presence"])
 
     def test_answers_ping(self):
-        server = FakeDiscord(self.name)
+        server = self.server()
         self.presence()
         self.assertTrue(wait_for(lambda: server.activities()))
         server.send(dc.OP_PING, {"n": 1})
         self.assertTrue(wait_for(lambda: (dc.OP_PONG, {"n": 1}) in server.frames))
 
     def test_rejected_client_id(self):
-        self.keep.append(FakeDiscord(self.name, reject=True))
+        self.server(reject=True)
         p = self.presence()
         self.assertTrue(wait_for(lambda: p.status == "rejected"))
 

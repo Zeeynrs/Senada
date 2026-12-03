@@ -67,10 +67,14 @@ class Guests(unittest.TestCase):
         self.player = FakePlayer()
         self.settings = Settings(remote=False, remote_key="", remote_party=False, remote_guest_key="")
         self.r = remote.Remote(self.player, self.settings)
-        self.addCleanup(self.r.close)
+        self.addCleanup(self._close_remote)
         self.r.party = True
         self.base = f"http://127.0.0.1:{self.r._port}"
         self.guest = self.settings["remote_guest_key"]
+
+    def _close_remote(self):
+        self.r.close()
+        APP.processEvents()
 
     def get(self, path, key=None):
         sep = "&" if "?" in path else "?"
