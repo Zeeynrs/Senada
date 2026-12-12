@@ -11,7 +11,10 @@ CHANGELOG = [
         "version": "next",
         "date": "",
         "en": {
-            "new": [],
+            "new": [
+                "Paste the link of a playlist you already imported to add only its new songs. Your own songs, order and "
+                "removals stay, also with “Sync from source”.",
+            ],
             "fixed": [
                 "Songs no longer fail one after another when the audio output picked in Senada is gone (headphones "
                 "unplugged, a monitor's speakers off): the music plays on the system default until it is back.",
@@ -19,7 +22,10 @@ CHANGELOG = [
             ],
         },
         "id": {
-            "new": [],
+            "new": [
+                "Tempel link playlist yang sudah pernah diimpor untuk menambahkan lagu barunya saja. Lagu tambahanmu, "
+                "urutan, dan lagu yang kamu hapus tetap seperti semula, juga lewat “Sinkronkan dari sumber”.",
+            ],
             "fixed": [
                 "Lagu tidak lagi gagal satu per satu saat perangkat audio yang dipilih di Senada tidak ada (headset "
                 "dicabut, speaker monitor mati): musik diputar di perangkat default sistem sampai perangkat itu kembali.",

@@ -1853,6 +1853,7 @@ Popup {
             SettingBlock {
                 label: I18n.t("Import a playlist")
                 hint: I18n.t("Paste a link to a public (or unlisted) playlist or album from Spotify, Apple Music, Deezer, TIDAL, SoundCloud or YouTube Music. No login needed; each song is matched on YouTube Music.")
+                      + " " + I18n.t("Paste the same link again later to add the songs that are new in it.")
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 10

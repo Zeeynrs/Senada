@@ -62,14 +62,21 @@ Item {
                 id: importBox
                 visible: false
                 width: parent.width
-                implicitHeight: importRow.implicitHeight + 32
+                implicitHeight: importRow.implicitHeight + importHint.implicitHeight + 42
                 radius: 16
                 color: Theme.surface
                 border.color: Theme.line
+                Text {
+                    id: importHint
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 16 }
+                    text: I18n.t("Paste the same link again later to add the songs that are new in it.")
+                    color: Theme.dim
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
                 RowLayout {
                     id: importRow
-                    anchors.fill: parent
-                    anchors.margins: 16
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
                     spacing: 10
                     NTextField {
                         id: importField

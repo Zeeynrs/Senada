@@ -159,6 +159,8 @@ Start it with `senada` or from your app launcher (Rofi, Wofi, tofi, KDE, GNOME, 
 
 Open **Library → Import playlist** (or *Settings → Profile & Library*), paste a link and click **Import**. The playlist appears in the sidebar.
 
+Added songs to the playlist since? Paste the same link again: only the new songs are added, at the end. Songs you added, moved or removed in Senada stay that way.
+
 | From | Link | What happens |
 | :--- | :--- | :--- |
 | **YouTube Music** / YouTube | `music.youtube.com/playlist?list=…`, an album link, or a song link copied while playing from a playlist | Copied as it is; songs play right away. Up to 5,000 songs. |
@@ -490,6 +492,8 @@ Jalankan dengan `senada` atau dari app launcher (Rofi, Wofi, tofi, KDE, GNOME, �
 #### 📥 Bawa playlist-mu
 
 Buka **Library → Impor playlist** (atau *Pengaturan → Profil & Library*), tempel link, lalu klik **Impor**. Playlist-nya muncul di sidebar.
+
+Sudah menambah lagu di playlist aslinya? Tempel link yang sama lagi: hanya lagu baru yang ditambahkan, di bagian akhir. Lagu yang kamu tambah, pindahkan, atau hapus di Senada tetap seperti itu.
 
 | Dari | Link | Yang terjadi |
 | :--- | :--- | :--- |

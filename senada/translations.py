@@ -899,6 +899,7 @@ ID = {
     "Syncing playlist from YouTube Music…": "Menyinkronkan playlist dari YouTube Music…",
     "No songs found when syncing": "Tidak ada lagu ditemukan saat sinkronisasi",
     "{n} new songs added to “{name}”": "{n} lagu baru ditambahkan ke “{name}”",
+    "Paste the same link again later to add the songs that are new in it.": "Tempel link yang sama lagi nanti untuk menambahkan lagu yang baru.",
     "No new songs for “{name}”": "Tidak ada lagu baru untuk “{name}”",
     "Some new songs may not have been read yet.": "Mungkin ada lagu baru yang belum terbaca.",
     "No songs to export": "Tidak ada lagu untuk diekspor",
