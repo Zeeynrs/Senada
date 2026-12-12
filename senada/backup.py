@@ -111,6 +111,9 @@ def merge_library(current: dict, incoming: dict) -> dict:
         uris = {t.get("uri") for t in mine.get("tracks") or []}
         mine.setdefault("tracks", []).extend(copy.deepcopy(t) for t in p.get("tracks") or []
                                              if t.get("uri") and t["uri"] not in uris)
+        seen_at_source = [*(mine.get("sourceUris") or []), *(p.get("sourceUris") or [])]
+        if seen_at_source:
+            mine["sourceUris"] = list(dict.fromkeys(seen_at_source))
     out["playlists"].sort(key=lambda p: p.get("created") or 0, reverse=True)
 
     saved = _by(out["saved"], lambda s: (s.get("kind"), s.get("id")))

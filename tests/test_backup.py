@@ -104,6 +104,17 @@ class Merge(unittest.TestCase):
         self.assertEqual([t["uri"] for t in out["history"]], ["yt:track:6", "yt:track:2"])
         self.assertEqual(LIBRARY["liked"][0]["uri"], "yt:track:1")  # the input is left alone
 
+    def test_source_memory_is_joined(self):
+        mine = {"playlists": [{"id": "local-a", "created": 1, "tracks": [], "sourceUris": ["x", "y"]},
+                              {"id": "local-b", "created": 2, "tracks": []}]}
+        current = {**LIBRARY, **mine}
+        incoming = {"liked": [], "saved": [], "history": [],
+                    "playlists": [{"id": "local-a", "tracks": [], "sourceUris": ["y", "z"]},
+                                  {"id": "local-b", "tracks": []}]}
+        out = {p["id"]: p for p in backup.merge_library(current, incoming)["playlists"]}
+        self.assertEqual(out["local-a"]["sourceUris"], ["x", "y", "z"])
+        self.assertNotIn("sourceUris", out["local-b"])
+
 
 class Restore(unittest.TestCase):
     def setUp(self):

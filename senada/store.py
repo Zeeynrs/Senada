@@ -120,7 +120,7 @@ class LocalStore:
     def playlists(self) -> list[dict]:
         """Own playlists without their track lists (for menus and the sidebar)."""
         with self._lock:
-            return [{k: v for k, v in p.items() if k != "tracks"} | {"count": len(p["tracks"])}
+            return [{k: v for k, v in p.items() if k not in ("tracks", "sourceUris")} | {"count": len(p["tracks"])}
                     for p in self._data["playlists"]]
 
     def playlist(self, pid: str) -> dict | None:
@@ -130,16 +130,21 @@ class LocalStore:
 
     def create_playlist(self, name: str, tracks: list[dict] | None = None, source: str = "",
                         description: str = "") -> str:
+        """`source`: the link it was imported from. Such a playlist remembers the songs seen there
+        ("sourceUris"), so that a later import of the link adds only new ones (add_source_tracks)."""
         pid = "local-" + uuid.uuid4().hex[:12]
+        playlist = {
+            "id": pid,
+            "name": (name or "").strip() or tr("New playlist"),
+            "description": description,
+            "source": source,
+            "created": int(time.time()),
+            "tracks": [_clean_track(t) for t in tracks or [] if t.get("uri")],
+        }
+        if source:
+            playlist["sourceUris"] = list(dict.fromkeys(t["uri"] for t in playlist["tracks"]))
         with self._lock:
-            self._data["playlists"].insert(0, {
-                "id": pid,
-                "name": (name or "").strip() or tr("New playlist"),
-                "description": description,
-                "source": source,
-                "created": int(time.time()),
-                "tracks": [_clean_track(t) for t in tracks or [] if t.get("uri")],
-            })
+            self._data["playlists"].insert(0, playlist)
             self._save()
         return pid
 
@@ -174,6 +179,29 @@ class LocalStore:
                 p["tracks"].extend(new)
                 self._save()
             return len(new)
+
+    def add_source_tracks(self, pid: str, tracks: list[dict]) -> list[dict] | None:
+        """Append the songs its source has now and never had before; returns them (None: no such
+        playlist). Songs removed here stay out, and the memory of the source only grows: a read of
+        just its first songs forgets nothing. A playlist imported before there was a memory is
+        compared with its own songs only, the first time."""
+        with self._lock:
+            p = next((p for p in self._data["playlists"] if p["id"] == pid), None)
+            if not p:
+                return None
+            have = dict.fromkeys(t["uri"] for t in p["tracks"])
+            remembered = "sourceUris" in p
+            seen = dict.fromkeys(p["sourceUris"] or []) if remembered else have
+            fresh = {}
+            for t in tracks:
+                if t.get("uri"):
+                    fresh.setdefault(t["uri"], t)
+            new = [_clean_track(t) for uri, t in fresh.items() if uri not in seen and uri not in have]
+            if not remembered or fresh.keys() - seen.keys():
+                p["tracks"].extend(new)
+                p["sourceUris"] = list(seen | dict.fromkeys(fresh))
+                self._save()
+            return copy.deepcopy(new)
 
     def remove_from_playlist(self, pid: str, uri: str) -> bool:
         with self._lock:

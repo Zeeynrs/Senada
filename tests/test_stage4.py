@@ -41,6 +41,13 @@ def make_track(uri, name, artists="Artist", album="Album", duration=180_000, **e
     return out
 
 
+SOURCE = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+
+
+def songs(*ids):
+    return [make_track(f"spotify:track:{i}", f"Song {i}") for i in ids]
+
+
 @unittest.skipIf(lib is None, "PySide6 is not installed")
 class LocalStoreStage4Tests(unittest.TestCase):
     def setUp(self):
@@ -79,6 +86,57 @@ class LocalStoreStage4Tests(unittest.TestCase):
         pl = self.store.playlist(self.pid)
         self.assertEqual(pl["name"], "Renamed")
         self.assertEqual([t["uri"] for t in pl["tracks"]], ["yt:track:z"])
+
+    def uris(self, pid):
+        return [t["uri"].rsplit(":", 1)[-1] for t in self.store.playlist(pid)["tracks"]]
+
+    def test_source_songs_are_added_once_and_the_rest_is_left_alone(self):
+        pid = self.store.create_playlist("Mine", songs("a", "b", "c"), source=SOURCE)
+        self.store.add_to_playlist(pid, [make_track("yt:track:own", "Own")])
+        self.store.move_in_playlist(pid, 2, 0)
+        self.store.remove_from_playlist(pid, "spotify:track:b")
+        added = self.store.add_source_tracks(pid, songs("a", "b", "c", "d", "e", "e"))
+        self.assertEqual([t["id"] for t in added], ["d", "e"])
+        self.assertEqual(self.uris(pid), ["c", "a", "own", "d", "e"])
+        self.assertEqual(self.store.add_source_tracks(pid, songs("a", "b", "c", "d", "e")), [])
+
+    def test_a_partial_read_forgets_nothing(self):
+        pid = self.store.create_playlist("Mine", songs("a", "b", "c"), source=SOURCE)
+        self.store.remove_from_playlist(pid, "spotify:track:c")
+        self.assertEqual(self.store.add_source_tracks(pid, songs("a")), [])
+        added = self.store.add_source_tracks(pid, songs("a", "b", "c", "d"))
+        self.assertEqual([t["id"] for t in added], ["d"])
+
+    def test_a_removed_duplicate_stays_out(self):
+        tracks = songs("a", "b")
+        tracks[1]["name"] = tracks[0]["name"]
+        pid = self.store.create_playlist("Mine", tracks, source=SOURCE)
+        self.assertEqual(self.store.remove_playlist_duplicates(pid), 1)
+        self.assertEqual(self.store.add_source_tracks(pid, tracks), [])
+
+    def test_a_playlist_from_before_the_source_was_remembered(self):
+        pid = self.store.create_playlist("Old", songs("a"), source=SOURCE)
+        del self.store._data["playlists"][0]["sourceUris"]
+        self.assertEqual(len(self.store.add_source_tracks(pid, songs("a", "b"))), 1)  # b comes back once
+        self.store.remove_from_playlist(pid, "spotify:track:b")
+        self.assertEqual(self.store.add_source_tracks(pid, songs("a", "b")), [])
+
+    def test_an_old_playlist_first_read_in_part_remembers_all_its_songs(self):
+        pid = self.store.create_playlist("Old", songs("a", "b"), source=SOURCE)
+        del self.store._data["playlists"][0]["sourceUris"]
+        self.store.add_source_tracks(pid, songs("a"))
+        self.store.remove_from_playlist(pid, "spotify:track:b")
+        self.assertEqual(self.store.add_source_tracks(pid, songs("a", "b")), [])
+
+    def test_source_memory_is_saved_and_kept_out_of_the_short_list(self):
+        pid = self.store.create_playlist("Mine", songs("a"), source=SOURCE)
+        self.store.remove_from_playlist(pid, "spotify:track:a")
+        again = LocalStore(self.tmp / "library.json")
+        self.assertEqual(again.add_source_tracks(pid, songs("a")), [])
+        self.assertNotIn("sourceUris", again.playlists()[0])
+
+    def test_a_deleted_playlist_is_not_made_again(self):
+        self.assertIsNone(self.store.add_source_tracks("local-gone", songs("a")))
 
 
 @unittest.skipIf(lib is None, "PySide6 is not installed")
