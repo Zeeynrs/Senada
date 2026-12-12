@@ -31,22 +31,39 @@ Item {
             width: flick.width - 56
             spacing: 20
 
-            RowLayout {
+            // the buttons move under the title when both do not fit side by side (a narrow window
+            // with the lyrics panel open), and onto more lines when they do not fit on one
+            GridLayout {
+                id: header
+                readonly property real buttonsWidth: newButton.implicitWidth + importButton.implicitWidth
+                                                     + m3uButton.implicitWidth + 2 * buttons.spacing
                 width: parent.width
-                Column {
+                columns: titles.implicitWidth + columnSpacing + buttonsWidth <= width ? 2 : 1
+                columnSpacing: 16
+                rowSpacing: 14
+                ColumnLayout {
+                    id: titles
                     Layout.fillWidth: true
+                    spacing: 0
                     Label { text: I18n.t("Library"); font.pixelSize: 34; font.weight: Font.Black; font.letterSpacing: -0.6 }
                     Label {
+                        Layout.fillWidth: true
                         text: I18n.n("{n} playlist", "{n} playlists", library.ownPlaylists.length) + " • "
                               + I18n.t("{n} saved", { n: library.playlists.length - library.ownPlaylists.length }) + " • "
                               + I18n.t("all on this device")
                         color: Theme.dim
                         font.pixelSize: 14
+                        elide: Text.ElideRight
                     }
                 }
-                NButton { text: I18n.t("New playlist"); iconName: "queue-add"; primary: true; onClicked: Nav.newPlaylist([]) }
-                NButton { text: I18n.t("Import playlist"); iconName: "download"; onClicked: importBox.visible = !importBox.visible }
-                NButton { text: I18n.t("Import M3U"); iconName: "list"; onClicked: m3uOpenDialog.open() }
+                Flow {
+                    id: buttons
+                    Layout.preferredWidth: Math.min(header.buttonsWidth, header.width)
+                    spacing: 8
+                    NButton { id: newButton; text: I18n.t("New playlist"); iconName: "queue-add"; primary: true; onClicked: Nav.newPlaylist([]) }
+                    NButton { id: importButton; text: I18n.t("Import playlist"); iconName: "download"; onClicked: importBox.visible = !importBox.visible }
+                    NButton { id: m3uButton; text: I18n.t("Import M3U"); iconName: "list"; onClicked: m3uOpenDialog.open() }
+                }
             }
 
             Dialogs.FileDialog {
