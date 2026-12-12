@@ -33,6 +33,13 @@ def parse_link(text: str) -> tuple[str, str] | None:
     return ("track" if kind == "song" else kind), f"{country}_{item}"
 
 
+def identity(kind: str, sid: str) -> str:
+    """The same for every country's link to one album or to one playlist somebody made. Apple's own
+    playlists (pl.<hex>) keep their country: "Today's Hits" has other songs in each one."""
+    item = _split(sid)[1]
+    return sid if kind == "playlist" and not item.startswith("pl.u-") else item
+
+
 def track_url(tid: str) -> str:
     return f"https://music.apple.com/song/{tid}"
 

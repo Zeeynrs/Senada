@@ -6,6 +6,7 @@ Each service has a module with the same parts:
   SCHEME      uris of its songs: "<scheme>:track:<id>"
   HOST_RE     its addresses (also short links), to tell a link is meant for it
   SHORT_RE    its short links, which lead to a full link (optional)
+  identity(kind, id) -> str   the same for ids that stand for the same thing (optional)
   parse_link(text) -> (kind, id) | None   kind: "playlist", "album" or "track"
   fetch(kind, id) -> page                  a collection page (import_common.collection)
   track_url(id) -> str                     a song's address on the service ("" if unknown)

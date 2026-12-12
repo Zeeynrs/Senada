@@ -359,6 +359,71 @@ class LibraryStage4Tests(unittest.TestCase):
         fetch.assert_not_called()
         self.assertEqual([p["count"] for p in self.store.playlists()], [2])
 
+    def paste_pages(self, first, then, pages):
+        """Import the link `first`, then paste `then`; `pages`: the songs read from each link."""
+        def read(service, kind, sid):
+            return self.page_of(pages, lambda link: lib.imports.parse(link) == (service, kind, sid))
+
+        def read_yt(kind, cid):
+            return self.page_of(pages, lambda link: lib._yt_link(link, list_first=True) == (kind, cid))
+        with mock.patch.object(lib.imports, "fetch", side_effect=read), \
+             mock.patch.object(lib, "youtube_collection", side_effect=read_yt), \
+             mock.patch.object(self.library, "_match"):
+            self.library.importLink(first)
+            self.library.importLink(then)
+
+    @staticmethod
+    def page_of(pages, matches):
+        link, page = next((link, page) for link, page in pages.items() if matches(link))
+        if isinstance(page, Exception):
+            raise page
+        return {"name": "Page", "source": link, **page}
+
+    def ids(self):
+        return [[t["id"] for t in self.store.playlist(p["id"])["tracks"]] for p in self.store.playlists()]
+
+    def test_an_apple_playlist_pasted_from_another_country_is_the_same_one(self):
+        """Songs can have other ids in another country, so the new songs come from its own link."""
+        us, dk = (f"https://music.apple.com/{c}/playlist/mine/pl.u-abc" for c in ("us", "dk"))
+        pages = {us: {"tracks": songs("a", "b")}, dk: {"tracks": songs("a", "b-dk")}}
+        self.paste_pages(us, dk, pages)
+        self.assertEqual(self.ids(), [["a", "b"]])
+        self.assertEqual(self.created, [self.created[0]] * 2)
+        self.assertEqual(self.toasts[-1], tr("No new songs for “{name}”", name="Page"))
+
+    def test_an_apple_album_is_the_same_in_every_country_but_apples_own_playlists_are_not(self):
+        for path, count in (("album/x/12", 1), ("playlist/hits/pl.f4d106", 2)):
+            with self.subTest(path):
+                before = len(self.store.playlists())
+                us, uk = (f"https://music.apple.com/{c}/{path}" for c in ("us", "gb"))
+                self.paste_pages(us, uk, {us: {"tracks": songs("a")}, uk: {"tracks": songs("a", "c")}})
+                self.assertEqual(len(self.store.playlists()) - before, count)
+
+    def test_the_two_links_of_a_youtube_album_are_one_playlist(self):
+        album, listed = "https://music.youtube.com/browse/MPREb_a", "https://music.youtube.com/playlist?list=OLAK5uy_b"
+        pages = {album: {"tracks": songs("a", "b"), "sameAs": listed}, listed: {"tracks": songs("a2", "b"), "sameAs": album}}
+        for first, then, ids in ((album, listed, ["a", "b"]), (listed, album, ["a2", "b"])):
+            with self.subTest(first):
+                self.paste_pages(first, then, pages)
+                self.assertEqual(self.ids(), [ids])
+                self.library.deletePlaylist(self.created[-1])
+
+    def test_the_playlist_of_the_very_same_link_goes_first(self):
+        """Both countries' links could be imported before they were known to be one playlist."""
+        us, dk = (f"https://music.apple.com/{c}/playlist/mine/pl.u-abc" for c in ("us", "dk"))
+        old = self.store.create_playlist("Old", songs("a"), source=us)
+        self.store.create_playlist("New", songs("a"), source=dk)
+        self.paste_pages(us, us, {us: {"tracks": songs("a", "b")}})
+        self.assertEqual(self.created, [old, old])
+
+    def test_another_link_adds_nothing_when_the_playlists_own_cannot_be_read(self):
+        us, dk = (f"https://music.apple.com/{c}/playlist/mine/pl.u-abc" for c in ("us", "dk"))
+        pages = {us: {"tracks": songs("a")}, dk: {"tracks": songs("a", "b-dk")}}
+        self.paste_pages(us, us, pages)
+        self.paste_pages(dk, dk, {**pages, us: lib.imports.ImportFailed("down")})
+        self.assertEqual(self.ids(), [["a"]])
+        self.assertEqual(self.toasts[-1], "down")
+
     def match_result(self, score):
         """The messages of pasting a link with a new song, with the real matching."""
         self.paste(songs("a"))

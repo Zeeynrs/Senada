@@ -58,6 +58,19 @@ class Collection(unittest.TestCase):
             self.assertEqual([t["id"] for t in page["tracks"]], ids)
             self.assertIs(page["complete"], complete)
 
+    def test_an_album_names_its_other_link(self):
+        """An album has two links (its page, and a playlist of its songs): each names the other."""
+        album, songs = "https://music.youtube.com/browse/MPREb_a", "https://music.youtube.com/playlist?list=OLAK5uy_b"
+        resp = {"microformat": {"microformatDataRenderer": {"urlCanonical": songs}}}
+        with mock.patch.object(ytmusic, "_post", return_value=resp):
+            self.assertEqual(ytmusic.album("MPREb_a")["sameAs"], songs)
+        for ids, other in ((["MPREb_a", ""], album), (["MPREb_a", "MPREb_c"], ""), ([""], "")):
+            page = {"name": "Playlist", "tracks": [{"uri": f"yt:track:{n}", "albumId": i} for n, i in enumerate(ids)]}
+            with mock.patch.object(ytmusic, "playlist", return_value=page):
+                self.assertEqual(youtube_collection("playlist", "OLAK5uy_b").get("sameAs", ""), other)
+        with mock.patch.object(ytmusic, "playlist", return_value={"tracks": [{"uri": "yt:track:1", "albumId": "MPREb_a"}]}):
+            self.assertNotIn("sameAs", youtube_collection("playlist", "PLmine"))   # a playlist, not the album
+
 
 if __name__ == "__main__":
     unittest.main()

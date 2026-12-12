@@ -84,17 +84,29 @@ def youtube_collection(kind: str, cid: str) -> dict:
         raise ImportLinkError(unreachable)
     source = (f"https://music.youtube.com/browse/{cid}" if kind == "album"
               else f"https://music.youtube.com/playlist?list={cid}")
-    return {**page, "source": source}
+    page = {**page, "source": source}
+    if cid.startswith("OLAK5uy_"):   # the songs of an album: name the album's own page too
+        albums = {t.get("albumId") for t in page["tracks"]} - {"", None}
+        if len(albums) == 1:
+            page["sameAs"] = f"https://music.youtube.com/browse/{albums.pop()}"
+    return page
 
 
-def _source_key(source: str) -> tuple | None:
-    """(service, kind, id) of the link a playlist was imported from: the same for each way to write it."""
+def _source_link(source: str) -> tuple | None:
+    """(service, kind, id) of the link a playlist was imported from, however the link is written."""
     found = imports.parse(source)
     if found:
         service, kind, sid = found
         return service.NAME, kind, sid
     yt = _yt_link(source, list_first=True)
     return ("YouTube Music", *yt) if yt else None
+
+
+def _source_key(source: str) -> tuple | None:
+    """_source_link, the same for links that lead to one thing (an album in two countries)."""
+    found = imports.parse(source)
+    identity = getattr(found[0], "identity", None) if found else None
+    return (found[0].NAME, found[1], identity(*found[1:])) if identity else _source_link(source)
 
 
 def _source_reader(source: str) -> tuple | None:
@@ -724,11 +736,13 @@ class Library(QObject):
 
         self.worker.run(fetch, on_done, lambda e: self.toast.emit(str(e)))
 
-    def _playlist_from(self, source: str) -> str:
-        """The id of the newest own playlist imported from `source` ("" if none)."""
-        key = _source_key(source)
-        return next((p["id"] for p in self.store.playlists()
-                     if key and _source_key(p.get("source", "")) == key), "")
+    def _playlist_from(self, info: dict) -> str:
+        """The id of the newest own playlist imported from this page's link, else from another link
+        to the same thing ("" if none)."""
+        keys = {_source_key(info.get(k) or "") for k in ("source", "sameAs")} - {None}
+        found = [p for p in self.store.playlists() if _source_key(p.get("source", "")) in keys]
+        link = _source_link(info.get("source", ""))
+        return next((p["id"] for p in found if _source_link(p["source"]) == link), found[0]["id"] if found else "")
 
     def _update_from_source(self, pid: str, info: dict):
         """Add the songs that are new at an imported playlist's source (info: its page, just read)."""
@@ -750,17 +764,38 @@ class Library(QObject):
     @Slot("QVariantMap")
     def importCollection(self, info):
         """Import another service's playlist/album page that is open. The page can be some minutes
-        old (catalog.py keeps it), so to update a playlist its source is read again; if that fails,
-        the songs on the page are used."""
+        old (catalog.py keeps it), so to update a playlist its source is read again."""
         info = dict(info)
-        source = info.get("source", "")
-        reader = _source_reader(source) if self._playlist_from(source) else None
-        if not reader:
+        known = self._playlist_from(info)
+        if not known or not self._reread(known, info):
             self._import_page(info)
-            return
+
+    def _reread(self, pid: str, info: dict) -> bool:
+        """Add the new songs of an imported playlist, read now from its own link (False: it
+        has none that can be read). `info`: a page of the same songs, used if the reading fails. Not when it is
+        of another link: there the same songs can have other ids, and would come in twice."""
+        own = self.store.playlist(pid).get("source", "")
+        reader = _source_reader(own)
+        if not reader:
+            return False
         service, fetch = reader
+
+        def failed(e):
+            if _source_link(own) == _source_link(info.get("source", "")):
+                self._update_and_open(pid, {**info, "complete": False})
+            else:
+                self.toast.emit(str(e))
+
         self.toast.emit(tr("Reading the {service} playlist…", service=service))
-        self.worker.run(fetch, self._import_page, lambda e: self._import_page({**info, "complete": False}))
+        self.worker.run(fetch, lambda page: self._update_and_open(pid, page), failed)
+        return True
+
+    def _update_and_open(self, pid: str, info: dict):
+        if not info.get("tracks"):
+            self.toast.emit(tr("No songs to import"))
+        elif self.store.playlist(pid):   # not deleted while its source was read
+            self._update_from_source(pid, info)
+            self.playlistCreated.emit(pid)
 
     def _import_page(self, info):
         """Copy a page that was just read into an own playlist: a new one, or the one imported from
@@ -770,10 +805,11 @@ class Library(QObject):
         if not tracks:
             self.toast.emit(tr("No songs to import"))
             return
-        known = self._playlist_from(info.get("source", ""))
+        known = self._playlist_from(info)
         if known:
-            self._update_from_source(known, info)
-            self.playlistCreated.emit(known)
+            own = self.store.playlist(known).get("source", "")
+            if _source_link(own) == _source_link(info.get("source", "")) or not self._reread(known, info):
+                self._update_and_open(known, info)
             return
         name = info.get("name") or tr("Import")
         pid = self.store.create_playlist(name, tracks, source=info.get("source", ""),

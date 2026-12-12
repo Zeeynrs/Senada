@@ -514,7 +514,9 @@ def album(browse_id: str) -> dict:
         if not t["imageSmall"]:
             t["imageSmall"], t["image"], t["imageLarge"] = images
     card = make_card("album", browse_id, name, ", ".join(meta["artists"]), images)
-    return {**card, "typeLabel": type_label, "year": year, "description": _text(_get(h, "description", "musicDescriptionShelfRenderer", "description")),
+    # "sameAs": the album's other link, a playlist of its songs (what YouTube Music's Share gives)
+    return {**card, "sameAs": _get(resp, "microformat", "microformatDataRenderer", "urlCanonical") or "",
+            "typeLabel": type_label, "year": year, "description": _text(_get(h, "description", "musicDescriptionShelfRenderer", "description")),
             "artistId": meta["artistId"], "tracks": tracks, "sections": more, "playUri": card["uri"]}
 
 
