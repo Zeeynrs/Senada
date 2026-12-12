@@ -87,6 +87,16 @@ def youtube_collection(kind: str, cid: str) -> dict:
     return {**page, "source": source}
 
 
+def _source_key(source: str) -> tuple | None:
+    """(service, kind, id) of the link a playlist was imported from: the same for each way to write it."""
+    found = imports.parse(source)
+    if found:
+        service, kind, sid = found
+        return service.NAME, kind, sid
+    yt = _yt_link(source, list_first=True)
+    return ("YouTube Music", *yt) if yt else None
+
+
 def format_m3u(name: str, tracks: list[dict], path_lookup=None) -> str:
     """Serialize tracks to an extended M3U8 playlist."""
     clean_name = str(name or "Playlist").replace("\r", " ").replace("\n", " ").strip()
@@ -173,7 +183,7 @@ class Library(QObject):
     searchHistoryChanged = Signal()
     discoverChanged = Signal()
     artistFound = Signal(str)  # YouTube Music artist id for findArtist()
-    playlistCreated = Signal(str)  # new playlist id (e.g. after an import)
+    playlistCreated = Signal(str)  # id of a playlist to show: new, or updated by importing its link again
     matchCandidatesReady = Signal(str, "QVariantList")  # uri, scored YouTube Music candidates
     toast = Signal(str)
 
@@ -702,36 +712,50 @@ class Library(QObject):
             self.toast.emit(tr("Only imported playlists can be synced"))
             return
 
-        old_by_uri = {t.get("uri"): t for t in (pl.get("tracks") or []) if t.get("uri")}
-
         def on_done(info):
-            fresh = [dict(t) for t in (info or {}).get("tracks") or []]
-            if not fresh:
+            if not (info or {}).get("tracks"):
                 self.toast.emit(tr("No songs found when syncing"))
                 return
-            merged = []
-            for t in fresh:
-                prev = old_by_uri.get(t.get("uri"))
-                if prev:
-                    for k in ("imageSmall", "image", "imageLarge", "matchScore"):
-                        if not t.get(k) and prev.get(k):
-                            t[k] = prev[k]
-                merged.append(t)
-            if self.store.replace_playlist_tracks(pid, merged):
-                self._refresh_playlists()
-                self.toast.emit(trn("Synced {n} song into “{name}”", "Synced {n} songs into “{name}”",
-                                    len(merged), name=pl.get("name", "")))
-                self.matchTracks(merged)
+            self._update_from_source(pid, info)
 
         self.worker.run(fetch, on_done, lambda e: self.toast.emit(str(e)))
 
+    def _playlist_from(self, source: str) -> str:
+        """The id of the newest own playlist imported from `source` ("" if none)."""
+        key = _source_key(source)
+        return next((p["id"] for p in self.store.playlists()
+                     if key and _source_key(p.get("source", "")) == key), "")
+
+    def _update_from_source(self, pid: str, info: dict):
+        """Add the songs that are new at an imported playlist's source (info: its page, just read)."""
+        added = self.store.add_source_tracks(pid, [dict(t) for t in info.get("tracks") or []])
+        if added is None:   # deleted while its source was read
+            return
+        name = self.store.playlist(pid)["name"]
+        if added:
+            self._refresh_playlists()
+            message = trn("{n} new song added to “{name}”", "{n} new songs added to “{name}”", len(added), name=name)
+        else:
+            message = tr("No new songs for “{name}”", name=name)
+        if not info.get("complete", True):
+            message += ". " + tr("Some new songs may not have been read yet.")
+        self.toast.emit(message)
+        if added:
+            self.matchTracks(added)
+
     @Slot("QVariantMap")
     def importCollection(self, info):
-        """Copy another service's playlist/album page into a new own playlist."""
+        """Copy another service's playlist/album page into an own playlist: a new one, or the one
+        imported from it before, which gets the songs that are new."""
         info = dict(info)
         tracks = [dict(t) for t in info.get("tracks") or []]
         if not tracks:
             self.toast.emit(tr("No songs to import"))
+            return
+        known = self._playlist_from(info.get("source", ""))
+        if known:
+            self._update_from_source(known, info)
+            self.playlistCreated.emit(known)
             return
         name = info.get("name") or tr("Import")
         pid = self.store.create_playlist(name, tracks, source=info.get("source", ""),
@@ -847,8 +871,8 @@ class Library(QObject):
 
     @Slot(str)
     def importLink(self, link):
-        """Copy a public playlist or album from another service (imports.py) or YouTube Music into a
-        new own playlist."""
+        """Copy a public playlist or album from another service (imports.py) or YouTube Music into an
+        own playlist, or add its new songs to the one imported from it before."""
         link = (link or "").strip()
         service = imports.service_for(link)
         yt = None if service else _yt_link(link, list_first=True)

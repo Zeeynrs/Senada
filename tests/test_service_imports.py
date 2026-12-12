@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 try:
-    from senada import import_apple, import_common, import_deezer, import_soundcloud, import_tidal, imports
+    from senada import import_apple, import_common, import_deezer, import_soundcloud, import_tidal, imports, spotify_import
 except ImportError:  # PySide6 not installed
     imports = None
 
@@ -221,6 +221,7 @@ class AppleMusic(unittest.TestCase):
         self.assertEqual(page["tracks"][0]["image"], "https://img/600x600bb.jpg")
         self.assertEqual((page["name"], page["subtitle"], page["image"]), ("Today's Hits", "Apple Music Hits", "https://img/pl/600x600bb.jpg"))
         self.assertNotIn("first", page["note"])
+        self.assertTrue(page["complete"])
 
     def test_the_count_is_the_songs_not_a_number_in_the_name(self):
         html = apple_page([apple_song(1, "One")], 1).replace("Playlist · 1 Songs", "Top 100 Hits · Playlist · 1 Songs")
@@ -232,6 +233,7 @@ class AppleMusic(unittest.TestCase):
         with mock.patch.object(import_common, "get_text", return_value=apple_page([apple_song(1, "One")], 250)):
             page = import_apple.fetch("playlist", "us_pl.abc")
         self.assertIn("first 1", page["note"])
+        self.assertFalse(page["complete"])
 
 
 TIDAL_EMBED = """<html><script>
@@ -337,6 +339,18 @@ class SoundCloud(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual(cid.call_args_list[1], mock.call(refresh=True))
         self.assertEqual(page["tracks"][0]["uri"], "soundcloud:track:101")
+
+
+@unittest.skipIf(imports is None, "PySide6 is not installed")
+class Spotify(unittest.TestCase):
+    def test_a_page_says_whether_the_whole_playlist_was_read(self):
+        song = {"uri": "spotify:track:a", "title": "A"}
+        for complete in (True, False):
+            with mock.patch.object(spotify_import, "_entity", return_value=({"name": "Mix", "trackList": [song]}, "")), \
+                    mock.patch.object(spotify_import, "_full_playlist",
+                                      side_effect=lambda sid, token, first: ({}, first, complete)):
+                page = spotify_import.fetch("playlist", "9")
+            self.assertIs(page["complete"], complete)
 
 
 if __name__ == "__main__":

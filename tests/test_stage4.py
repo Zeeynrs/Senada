@@ -8,6 +8,7 @@ from unittest import mock
 try:
     from PySide6.QtCore import QCoreApplication
     from senada import library as lib, localfiles, spotify_import
+    from senada.i18n import tr, trn
     from senada.store import LocalStore
     APP = QCoreApplication.instance() or QCoreApplication([])
 except ImportError:  # PySide6 not installed
@@ -79,13 +80,6 @@ class LocalStoreStage4Tests(unittest.TestCase):
         kept = [t["uri"] for t in self.store.playlist(pid)["tracks"]]
         self.assertEqual(kept, ["yt:track:1", "yt:track:2"])
         self.assertEqual(self.store.remove_playlist_duplicates(pid), 0)
-
-    def test_replace_playlist_tracks_preserves_id_and_updates_meta(self):
-        new_tracks = [make_track("yt:track:z", "Zulu")]
-        self.assertTrue(self.store.replace_playlist_tracks(self.pid, new_tracks, name="Renamed"))
-        pl = self.store.playlist(self.pid)
-        self.assertEqual(pl["name"], "Renamed")
-        self.assertEqual([t["uri"] for t in pl["tracks"]], ["yt:track:z"])
 
     def uris(self, pid):
         return [t["uri"].rsplit(":", 1)[-1] for t in self.store.playlist(pid)["tracks"]]
@@ -246,6 +240,98 @@ class LibraryStage4Tests(unittest.TestCase):
             self.library.syncImportedPlaylist(pid)
         fetch.assert_called_once_with("playlist", "9")
         self.assertEqual([t["uri"] for t in self.store.playlist(pid)["tracks"]], ["deezer:track:1", "deezer:track:2"])
+
+    def paste(self, tracks, link=SOURCE, **page):
+        info = {"name": "From Spotify", "source": SOURCE, "tracks": tracks, **page}
+        with mock.patch.object(spotify_import, "fetch", return_value=info), \
+             mock.patch.object(self.library, "matchTracks") as match:
+            self.library.importLink(link)
+        return match
+
+    def test_pasting_the_link_again_adds_only_the_new_songs(self):
+        self.paste(songs("a", "b"))
+        pid = self.created[0]
+        self.library.renamePlaylist(pid, "Santai")
+        self.library.removeFromPlaylist(pid, "spotify:track:a")
+        match = self.paste(songs("a", "b", "c"), link=SOURCE + "?si=123")
+        self.assertEqual(len(self.store.playlists()), 1)
+        pl = self.store.playlist(pid)
+        self.assertEqual((pl["name"], [t["id"] for t in pl["tracks"]]), ("Santai", ["b", "c"]))
+        self.assertEqual([t["id"] for t in match.call_args.args[0]], ["c"])
+        self.assertEqual(self.created, [pid, pid])  # opened again
+        self.assertEqual(self.toasts[-1], trn("{n} new song added to “{name}”", "{n} new songs added to “{name}”", 1, name="Santai"))
+
+    def test_pasting_again_without_new_songs(self):
+        self.paste(songs("a"))
+        match = self.paste(songs("a"))
+        self.assertEqual(len(self.store.playlists()), 1)
+        match.assert_not_called()
+        self.assertEqual(self.toasts[-1], tr("No new songs for “{name}”", name="From Spotify"))
+
+    def test_a_partial_read_is_said_and_cuts_nothing(self):
+        self.paste(songs("a", "b", "c"))
+        self.paste(songs("a"), complete=False)
+        self.assertEqual(len(self.store.playlist(self.created[0])["tracks"]), 3)
+        self.assertTrue(self.toasts[-1].endswith(tr("Some new songs may not have been read yet.")))
+
+    def test_an_empty_or_failed_read_changes_nothing(self):
+        self.paste(songs("a"))
+        before = self.store.snapshot()
+        self.paste([])
+        with mock.patch.object(spotify_import, "fetch", side_effect=spotify_import.SpotifyImportError("down")):
+            self.library.importLink(SOURCE)
+        self.assertEqual(self.store.snapshot(), before)
+        self.assertEqual(self.toasts[-1], "down")
+
+    def test_the_newest_of_several_is_updated_and_sync_updates_its_own(self):
+        old = self.store.create_playlist("Old", songs("a"), source=SOURCE)
+        new = self.store.create_playlist("New", songs("a"), source=SOURCE)
+        self.paste(songs("a", "b"))
+        self.assertEqual([len(self.store.playlist(p)["tracks"]) for p in (old, new)], [1, 2])
+        with mock.patch.object(spotify_import, "fetch", return_value={"tracks": songs("c")}), \
+             mock.patch.object(self.library, "matchTracks"):
+            self.library.syncImportedPlaylist(old)
+        self.assertEqual([t["id"] for t in self.store.playlist(old)["tracks"]], ["a", "c"])
+
+    def test_a_deleted_playlist_is_imported_anew(self):
+        self.paste(songs("a"))
+        self.library.deletePlaylist(self.created[0])
+        self.paste(songs("a", "b"))
+        self.assertEqual(len(self.store.playlist(self.created[-1])["tracks"]), 2)
+
+    def test_a_playlist_deleted_while_syncing_stays_deleted(self):
+        pid = self.store.create_playlist("Mine", songs("a"), source=SOURCE)
+        def fetch(*_):
+            self.store.delete_playlist(pid)
+            return {"tracks": songs("a", "b")}
+        with mock.patch.object(spotify_import, "fetch", side_effect=fetch), \
+             mock.patch.object(self.library, "matchTracks") as match:
+            self.library.syncImportedPlaylist(pid)
+        self.assertEqual(self.store.playlists(), [])
+        match.assert_not_called()
+        self.assertEqual(len(self.toasts), 1)  # only "Syncing…"
+
+    def test_a_youtube_playlist_pasted_again(self):
+        link = "https://music.youtube.com/playlist?list=PL1"
+        for ids in ("a", "ab"):
+            page = {"name": "YT", "source": link, "tracks": [make_track(f"yt:track:{i}", i) for i in ids]}
+            with mock.patch.object(lib, "youtube_collection", return_value=page), \
+                 mock.patch.object(self.library, "matchTracks"):
+                self.library.importLink(link + "&si=9")
+        self.assertEqual([p["count"] for p in self.store.playlists()], [2])
+
+    def test_two_reads_of_one_link_at_once_make_one_playlist(self):
+        waiting = []
+        self.library.worker = mock.Mock(run=lambda fn, ok, fail: waiting.append((fn, ok)))
+        page = {"name": "X", "source": SOURCE, "tracks": songs("a", "b")}
+        with mock.patch.object(spotify_import, "fetch", return_value=page), \
+             mock.patch.object(self.library, "matchTracks"):
+            self.library.importLink(SOURCE)
+            self.library.importLink(SOURCE)
+            results = [(ok, fn()) for fn, ok in waiting]
+            for ok, result in results:
+                ok(result)
+        self.assertEqual([p["count"] for p in self.store.playlists()], [2])
 
     def test_move_and_dedupe_via_library_slots(self):
         pid = self.store.create_playlist("List", [

@@ -130,4 +130,5 @@ def collection(service: str, prefix: str, kind: str, sid: str, name: str, subtit
         "tracks": tracks,
         "note": note,
         "source": source,
+        "complete": complete,
     }

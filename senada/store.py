@@ -249,18 +249,6 @@ class LocalStore:
                 self._save()
             return removed
 
-    def replace_playlist_tracks(self, pid: str, tracks: list[dict], **meta) -> bool:
-        with self._lock:
-            p = next((p for p in self._data["playlists"] if p["id"] == pid), None)
-            if not p:
-                return False
-            p["tracks"] = [_clean_track(t) for t in tracks if isinstance(t, dict) and t.get("uri")]
-            for k in ("imageSmall", "image", "imageLarge", "name"):
-                if meta.get(k):
-                    p[k] = meta[k]
-            self._save()
-            return True
-
     # ---- saved albums / playlists (bookmarks of catalog pages) -----------------
 
     def saved(self) -> list[dict]:

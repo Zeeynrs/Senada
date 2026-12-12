@@ -296,4 +296,5 @@ def fetch(kind: str, sid: str) -> dict:
                  else tr("Only the first {n} songs can be read from Spotify right now.", n=len(tracks)))
                 + ("" if not tracks else " " + tr("The audio is found on YouTube Music automatically.")),
         "source": f"https://open.spotify.com/{kind}/{sid}",
+        "complete": complete,
     }
