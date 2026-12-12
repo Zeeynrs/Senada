@@ -333,6 +333,32 @@ class LibraryStage4Tests(unittest.TestCase):
                 ok(result)
         self.assertEqual([p["count"] for p in self.store.playlists()], [2])
 
+    def test_importing_an_open_page_again_reads_its_source_again(self):
+        """The page can be up to ten minutes old (catalog.py keeps it): its source has the newest songs."""
+        self.paste(songs("a", "b"))
+        page = {"name": "From Spotify", "source": SOURCE, "tracks": songs("a", "b")}
+        with mock.patch.object(spotify_import, "fetch", return_value={**page, "tracks": songs("a", "b", "c")}), \
+             mock.patch.object(self.library, "_match"):
+            self.library.importCollection(page)
+        self.assertEqual([p["count"] for p in self.store.playlists()], [3])
+        self.assertEqual(self.created, [self.created[0]] * 2)
+
+    def test_importing_an_open_page_again_offline_adds_what_it_shows(self):
+        self.paste(songs("a"))
+        page = {"name": "From Spotify", "source": SOURCE, "tracks": songs("a", "b")}
+        with mock.patch.object(spotify_import, "fetch", side_effect=spotify_import.SpotifyImportError("down")), \
+             mock.patch.object(self.library, "_match"):
+            self.library.importCollection(page)
+        self.assertEqual([p["count"] for p in self.store.playlists()], [2])
+        self.assertTrue(self.toasts[-1].endswith(tr("Some new songs may not have been read yet.")))
+
+    def test_importing_an_open_page_for_the_first_time_keeps_what_it_shows(self):
+        page = {"name": "From Spotify", "source": SOURCE, "tracks": songs("a", "b")}
+        with mock.patch.object(spotify_import, "fetch") as fetch, mock.patch.object(self.library, "_match"):
+            self.library.importCollection(page)
+        fetch.assert_not_called()
+        self.assertEqual([p["count"] for p in self.store.playlists()], [2])
+
     def match_result(self, score):
         """The messages of pasting a link with a new song, with the real matching."""
         self.paste(songs("a"))

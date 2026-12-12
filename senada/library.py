@@ -97,6 +97,16 @@ def _source_key(source: str) -> tuple | None:
     return ("YouTube Music", *yt) if yt else None
 
 
+def _source_reader(source: str) -> tuple | None:
+    """(service name, function that reads its page now) for the link a playlist was imported from."""
+    found = imports.parse(source)
+    if found:
+        service, kind, sid = found
+        return (service.NAME, lambda: imports.fetch(service, kind, sid)) if kind != "track" else None
+    yt = _yt_link(source, list_first=True)
+    return ("YouTube Music", lambda: youtube_collection(*yt)) if yt and yt[0] in ("playlist", "album") else None
+
+
 def format_m3u(name: str, tracks: list[dict], path_lookup=None) -> str:
     """Serialize tracks to an extended M3U8 playlist."""
     clean_name = str(name or "Playlist").replace("\r", " ").replace("\n", " ").strip()
@@ -699,18 +709,12 @@ class Library(QObject):
         if not pl or not source:
             self.toast.emit(tr("Only imported playlists can be synced"))
             return
-        found = imports.parse(source)
-        yt = None if found else _yt_link(source, list_first=True)
-        if found and found[1] != "track":
-            service, kind, sid = found
-            self.toast.emit(tr("Syncing playlist from {service}…", service=service.NAME))
-            fetch = lambda: imports.fetch(service, kind, sid)  # noqa: E731
-        elif yt and yt[0] in ("playlist", "album"):
-            self.toast.emit(tr("Syncing playlist from YouTube Music…"))
-            fetch = lambda: youtube_collection(*yt)
-        else:
+        reader = _source_reader(source)
+        if not reader:
             self.toast.emit(tr("Only imported playlists can be synced"))
             return
+        service, fetch = reader
+        self.toast.emit(tr("Syncing playlist from {service}…", service=service))
 
         def on_done(info):
             if not (info or {}).get("tracks"):
@@ -745,8 +749,22 @@ class Library(QObject):
 
     @Slot("QVariantMap")
     def importCollection(self, info):
-        """Copy another service's playlist/album page into an own playlist: a new one, or the one
-        imported from it before, which gets the songs that are new."""
+        """Import another service's playlist/album page that is open. The page can be some minutes
+        old (catalog.py keeps it), so to update a playlist its source is read again; if that fails,
+        the songs on the page are used."""
+        info = dict(info)
+        source = info.get("source", "")
+        reader = _source_reader(source) if self._playlist_from(source) else None
+        if not reader:
+            self._import_page(info)
+            return
+        service, fetch = reader
+        self.toast.emit(tr("Reading the {service} playlist…", service=service))
+        self.worker.run(fetch, self._import_page, lambda e: self._import_page({**info, "complete": False}))
+
+    def _import_page(self, info):
+        """Copy a page that was just read into an own playlist: a new one, or the one imported from
+        it before, which gets the songs that are new."""
         info = dict(info)
         tracks = [dict(t) for t in info.get("tracks") or []]
         if not tracks:
@@ -897,7 +915,7 @@ class Library(QObject):
         else:
             self.toast.emit(tr("Paste a link to a playlist or album from Spotify, Apple Music, Deezer, TIDAL, SoundCloud or YouTube Music"))
             return
-        self.worker.run(fetch, self.importCollection, lambda e: self.toast.emit(str(e)))
+        self.worker.run(fetch, self._import_page, lambda e: self.toast.emit(str(e)))
 
     @Slot(str, str, str)
     def exportM3u(self, context_uri, file_url, name=""):
