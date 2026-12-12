@@ -561,11 +561,13 @@ def _playlist_tracks(resp: dict, limit: int) -> tuple[list, bool]:
 def playlist(playlist_id: str, limit: int = 500) -> dict:
     resp = _post("browse", {"browseId": playlist_id if playlist_id.startswith("VL") else "VL" + playlist_id})
     h = _responsive_header(resp)
-    name = _text(h.get("title")) or "Playlist"
     images = _images(_thumbs_of(h))
     owner = _text(h.get("straplineTextOne"))
     sub = _text(h.get("subtitle"))
     tracks, complete = _playlist_tracks(resp, limit)
+    # the songs of an album (list=OLAK5uy_…) come without a title: take the album's name from them
+    albums = {t.get("album") for t in tracks} - {"", None}
+    name = _text(h.get("title")) or (albums.pop() if len(albums) == 1 else "Playlist")
     if not images[0] and tracks:
         images = (tracks[0]["imageSmall"], tracks[0]["image"], tracks[0]["imageLarge"])
     pid = playlist_id[2:] if playlist_id.startswith("VL") else playlist_id

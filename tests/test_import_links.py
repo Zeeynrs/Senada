@@ -71,6 +71,17 @@ class Collection(unittest.TestCase):
         with mock.patch.object(ytmusic, "playlist", return_value={"tracks": [{"uri": "yt:track:1", "albumId": "MPREb_a"}]}):
             self.assertNotIn("sameAs", youtube_collection("playlist", "PLmine"))   # a playlist, not the album
 
+    def test_the_songs_of_an_album_are_named_after_it(self):
+        """YouTube Music gives no title for an album's list of songs (list=OLAK5uy_…)."""
+        song = {"id": "a", "imageSmall": "s", "image": "i", "imageLarge": "l"}
+        for albums, title, name in ((["25", "25", ""], "", "25"), (["25", "21"], "", "Playlist"), ([], "", "Playlist"),
+                                    (["25"], "My mix", "My mix")):
+            tracks = [{**song, "album": album} for album in albums]
+            with mock.patch.object(ytmusic, "_post", return_value={}), \
+                    mock.patch.object(ytmusic, "_responsive_header", return_value={"title": {"runs": [{"text": title}]}}), \
+                    mock.patch.object(ytmusic, "_playlist_tracks", return_value=(tracks, True)):
+                self.assertEqual(ytmusic.playlist("OLAK5uy_b")["name"], name)
+
 
 if __name__ == "__main__":
     unittest.main()

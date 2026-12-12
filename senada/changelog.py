@@ -20,6 +20,7 @@ CHANGELOG = [
                 "unplugged, a monitor's speakers off): the music plays on the system default until it is back.",
                 "Desktop and Orbit get the next song's music video ready ahead of time so it appears sooner.",
                 "In a narrow window, the buttons on the Library page no longer cover its title.",
+                "An album imported from YouTube Music's Share link gets its own name instead of “Playlist”.",
             ],
         },
         "id": {
@@ -32,6 +33,7 @@ CHANGELOG = [
                 "dicabut, speaker monitor mati): musik diputar di perangkat default sistem sampai perangkat itu kembali.",
                 "Desktop dan Orbit menyiapkan video musik lagu berikutnya lebih awal agar tampil lebih cepat.",
                 "Di jendela yang sempit, tombol di halaman Koleksi tidak lagi menutupi judulnya.",
+                "Album yang diimpor dari link Bagikan YouTube Music memakai nama albumnya, bukan “Playlist”.",
             ],
         },
     },
