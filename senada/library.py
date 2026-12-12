@@ -741,7 +741,7 @@ class Library(QObject):
             message += ". " + tr("Some new songs may not have been read yet.")
         self.toast.emit(message)
         if added:
-            self.matchTracks(added)
+            self._match(added, quiet=True)
 
     @Slot("QVariantMap")
     def importCollection(self, info):
@@ -785,12 +785,17 @@ class Library(QObject):
     @Slot("QVariantList")
     def matchTracks(self, tracks):
         """Match metadata-only tracks (imported from other services) in the background and fill in their covers."""
+        self._match(tracks)
+
+    def _match(self, tracks, quiet=False):
+        """quiet: say only what needs a check (the message shown before it stays in view)."""
         if self.resolver is None:
             return
         todo = [dict(t) for t in tracks or [] if not (t.get("uri") or "").startswith("yt:track:")]
         if not todo:
             return
-        self.toast.emit(trn("Matching {n} song with YouTube Music…", "Matching {n} songs with YouTube Music…", len(todo)))
+        if not quiet:
+            self.toast.emit(trn("Matching {n} song with YouTube Music…", "Matching {n} songs with YouTube Music…", len(todo)))
 
         def safe_match(t):
             try:
@@ -813,6 +818,8 @@ class Library(QObject):
         def done(result):
             patches, weak, missing = result
             self._store_patches(patches)
+            if quiet and not weak and not missing:
+                return
             parts = [tr("{n} matched", n=len(patches) - weak)]
             if weak:
                 parts.append(tr("{n} unsure", n=weak))

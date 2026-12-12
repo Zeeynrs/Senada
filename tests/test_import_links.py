@@ -42,6 +42,22 @@ class Collection(unittest.TestCase):
             with self.assertRaises(ImportLinkError):
                 youtube_collection("playlist", "PLgone")
 
+    def test_a_playlist_cut_off_by_an_error_says_so(self):
+        first = {"contents": {"twoColumnBrowseResultsRenderer": {"secondaryContents": {"sectionListRenderer": {"contents": [
+            {"musicPlaylistShelfRenderer": {"contents": [{"row": "a"}, {"continuationItemRenderer": {
+                "continuationEndpoint": {"continuationCommand": {"token": "next"}}}}]}}]}}}}}
+        rest = {"onResponseReceivedActions": [{"appendContinuationItemsAction": {"continuationItems": [{"row": "b"}]}}]}
+        song = {"imageSmall": "s", "image": "i", "imageLarge": "l"}
+
+        def split(items, context=None):
+            return [{**song, "id": i["row"], "uri": "yt:track:" + i["row"]} for i in items if "row" in i], []
+        for second, ids, complete in ((rest, ["a", "b"], True), (ytmusic.YTMusicError("down"), ["a"], False)):
+            with mock.patch.object(ytmusic, "_post", side_effect=[first, second]), \
+                    mock.patch.object(ytmusic, "_split", side_effect=split):
+                page = youtube_collection("playlist", "PLabc")
+            self.assertEqual([t["id"] for t in page["tracks"]], ids)
+            self.assertIs(page["complete"], complete)
+
 
 if __name__ == "__main__":
     unittest.main()

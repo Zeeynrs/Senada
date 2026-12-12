@@ -518,8 +518,9 @@ def album(browse_id: str) -> dict:
             "artistId": meta["artistId"], "tracks": tracks, "sections": more, "playUri": card["uri"]}
 
 
-def _playlist_tracks(resp: dict, limit: int) -> list:
-    tracks, token, legacy = [], None, None
+def _playlist_tracks(resp: dict, limit: int) -> tuple[list, bool]:
+    """(songs, complete): complete is False when an error cut the reading short."""
+    tracks, token, legacy, complete = [], None, None, True
     for s in _secondary(resp) or (_section_list(resp).get("contents") or []):
         shelf = s.get("musicPlaylistShelfRenderer") or s.get("musicShelfRenderer")
         if not shelf:
@@ -543,6 +544,7 @@ def _playlist_tracks(resp: dict, limit: int) -> list:
                 items = cont.get("contents") or []
                 legacy = _get(cont, "continuations", 0, "nextContinuationData", "continuation")
         except YTMusicError:
+            complete = False
             break
         t, _ = _split(items)
         seen = {x["id"] for x in tracks}
@@ -551,7 +553,7 @@ def _playlist_tracks(resp: dict, limit: int) -> list:
             break
         tracks += fresh
         token = _get(items[-1], "continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token") if items else None
-    return tracks[:limit]
+    return tracks[:limit], complete
 
 
 def playlist(playlist_id: str, limit: int = 500) -> dict:
@@ -561,13 +563,13 @@ def playlist(playlist_id: str, limit: int = 500) -> dict:
     images = _images(_thumbs_of(h))
     owner = _text(h.get("straplineTextOne"))
     sub = _text(h.get("subtitle"))
-    tracks = _playlist_tracks(resp, limit)
+    tracks, complete = _playlist_tracks(resp, limit)
     if not images[0] and tracks:
         images = (tracks[0]["imageSmall"], tracks[0]["image"], tracks[0]["imageLarge"])
     pid = playlist_id[2:] if playlist_id.startswith("VL") else playlist_id
     card = make_card("playlist", pid, name, owner or sub, images)
     return {**card, "typeLabel": "Playlist", "description": _text(_get(h, "description", "musicDescriptionShelfRenderer", "description")),
-            "tracks": tracks, "playUri": card["uri"]}
+            "tracks": tracks, "complete": complete, "playUri": card["uri"]}
 
 
 def artist(channel_id: str) -> dict:

@@ -244,7 +244,7 @@ class LibraryStage4Tests(unittest.TestCase):
     def paste(self, tracks, link=SOURCE, **page):
         info = {"name": "From Spotify", "source": SOURCE, "tracks": tracks, **page}
         with mock.patch.object(spotify_import, "fetch", return_value=info), \
-             mock.patch.object(self.library, "matchTracks") as match:
+             mock.patch.object(self.library, "_match") as match:
             self.library.importLink(link)
         return match
 
@@ -289,7 +289,7 @@ class LibraryStage4Tests(unittest.TestCase):
         self.paste(songs("a", "b"))
         self.assertEqual([len(self.store.playlist(p)["tracks"]) for p in (old, new)], [1, 2])
         with mock.patch.object(spotify_import, "fetch", return_value={"tracks": songs("c")}), \
-             mock.patch.object(self.library, "matchTracks"):
+             mock.patch.object(self.library, "_match"):
             self.library.syncImportedPlaylist(old)
         self.assertEqual([t["id"] for t in self.store.playlist(old)["tracks"]], ["a", "c"])
 
@@ -305,7 +305,7 @@ class LibraryStage4Tests(unittest.TestCase):
             self.store.delete_playlist(pid)
             return {"tracks": songs("a", "b")}
         with mock.patch.object(spotify_import, "fetch", side_effect=fetch), \
-             mock.patch.object(self.library, "matchTracks") as match:
+             mock.patch.object(self.library, "_match") as match:
             self.library.syncImportedPlaylist(pid)
         self.assertEqual(self.store.playlists(), [])
         match.assert_not_called()
@@ -316,7 +316,7 @@ class LibraryStage4Tests(unittest.TestCase):
         for ids in ("a", "ab"):
             page = {"name": "YT", "source": link, "tracks": [make_track(f"yt:track:{i}", i) for i in ids]}
             with mock.patch.object(lib, "youtube_collection", return_value=page), \
-                 mock.patch.object(self.library, "matchTracks"):
+                 mock.patch.object(self.library, "_match"):
                 self.library.importLink(link + "&si=9")
         self.assertEqual([p["count"] for p in self.store.playlists()], [2])
 
@@ -325,13 +325,34 @@ class LibraryStage4Tests(unittest.TestCase):
         self.library.worker = mock.Mock(run=lambda fn, ok, fail: waiting.append((fn, ok)))
         page = {"name": "X", "source": SOURCE, "tracks": songs("a", "b")}
         with mock.patch.object(spotify_import, "fetch", return_value=page), \
-             mock.patch.object(self.library, "matchTracks"):
+             mock.patch.object(self.library, "_match"):
             self.library.importLink(SOURCE)
             self.library.importLink(SOURCE)
             results = [(ok, fn()) for fn, ok in waiting]
             for ok, result in results:
                 ok(result)
         self.assertEqual([p["count"] for p in self.store.playlists()], [2])
+
+    def match_result(self, score):
+        """The messages of pasting a link with a new song, with the real matching."""
+        self.paste(songs("a"))
+        self.library.resolver = mock.Mock(match=mock.Mock(return_value={"s": score}))
+        self.toasts.clear()
+        info = {"name": "From Spotify", "source": SOURCE, "tracks": songs("a", "b")}
+        with mock.patch.object(spotify_import, "fetch", return_value=info), \
+             mock.patch.object(self.library, "_patch_from", return_value={"matchScore": score}):
+            self.library.importLink(SOURCE)
+        self.library.resolver.match.assert_called_once()
+        return self.toasts[1:]  # after "Reading…"
+
+    def test_matching_does_not_hide_how_many_songs_were_added(self):
+        added = trn("{n} new song added to “{name}”", "{n} new songs added to “{name}”", 1, name="From Spotify")
+        self.assertEqual(self.match_result(100), [added])
+
+    def test_a_new_song_matched_unsurely_is_still_said(self):
+        messages = self.match_result(1)
+        self.assertEqual(len(messages), 2)
+        self.assertIn("?", messages[1])
 
     def test_move_and_dedupe_via_library_slots(self):
         pid = self.store.create_playlist("List", [
