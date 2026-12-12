@@ -84,4 +84,5 @@ def fetch(kind: str, sid: str) -> dict:
         tracks = [_track(t) for t in items]
         subtitle = (data.get("creator") or {}).get("name", "")
     return common.collection(NAME, PREFIX, kind, sid, data.get("title") or NAME, subtitle, tracks,
-                             f"https://www.deezer.com/{kind}/{sid}", covers, data.get("description") or "")
+                             f"https://www.deezer.com/{kind}/{sid}", covers, data.get("description") or "",
+                             complete=len(listed) >= total)

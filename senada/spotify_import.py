@@ -156,8 +156,9 @@ def _partner_track(d: dict) -> dict | None:
     }
 
 
-def _partner_playlist(sid: str, token: str) -> tuple[dict, list[dict]]:
-    """(playlist info, every track) through the web player's query API."""
+def _partner_playlist(sid: str, token: str) -> tuple[dict, list[dict], bool]:
+    """(playlist info, tracks, complete) through the web player's query API. complete: False when
+    Spotify stopped giving songs before the end."""
     query_hash = _playlist_hash()
     refreshed = False
     info, tracks, offset, total = {}, [], 0, None
@@ -183,7 +184,7 @@ def _partner_playlist(sid: str, token: str) -> tuple[dict, list[dict]]:
         if not items:
             break
         offset += len(items)
-    return info, tracks
+    return info, tracks, offset >= (total or 0)
 
 
 def _webapi_tracks(sid: str, token: str, offset: int) -> list[dict]:
@@ -214,9 +215,9 @@ def _full_playlist(sid: str, token: str, first: list[dict]) -> tuple[dict, list[
     """(info, tracks, complete). Falls back step by step and never loses the first page."""
     if token:
         try:
-            info, tracks = _partner_playlist(sid, token)
+            info, tracks, complete = _partner_playlist(sid, token)
             if tracks:
-                return info, tracks, True
+                return info, tracks, complete
         except (urllib.error.URLError, TimeoutError, OSError, ValueError, SpotifyImportError) as e:
             logger.info("Spotify query API failed for %s: %s", sid, e)
         if len(first) >= PAGE:

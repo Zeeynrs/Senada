@@ -163,6 +163,12 @@ class Deezer(unittest.TestCase):
             page = import_deezer.fetch("playlist", "9")
         self.assertEqual(len(page["tracks"]), 450)
 
+    def test_a_read_that_stops_early_says_so(self):
+        def get_json(url, *a, **k):
+            return {"data": []} if "/tracks?" in url else {"title": "Cut", "nb_tracks": 5, "tracks": {"data": [DEEZER_TRACK]}}
+        with mock.patch.object(import_common, "get_json", side_effect=get_json):
+            self.assertFalse(import_deezer.fetch("playlist", "9")["complete"])
+
     def test_missing_or_private(self):
         with mock.patch.object(import_common, "get_json", return_value={"error": {"code": 800, "message": "no data"}}):
             with self.assertRaises(import_common.ImportFailed):
@@ -351,6 +357,15 @@ class Spotify(unittest.TestCase):
                                       side_effect=lambda sid, token, first: ({}, first, complete)):
                 page = spotify_import.fetch("playlist", "9")
             self.assertIs(page["complete"], complete)
+
+    def test_a_playlist_that_stops_early_says_so(self):
+        def answer(ids, total):
+            items = [{"itemV2": {"data": {"__typename": "Track", "uri": f"spotify:track:{i}", "name": i}}} for i in ids]
+            return {"data": {"playlistV2": {"content": {"items": items, "totalCount": total}}}}
+        for second, ids, complete in ((["c"], ["a", "b", "c"], True), ([], ["a", "b"], False)):
+            with mock.patch.object(spotify_import, "_request_json", side_effect=[answer(["a", "b"], 3), answer(second, 3)]):
+                _, tracks, whole = spotify_import._full_playlist("9", "token", [])
+            self.assertEqual(([t["id"] for t in tracks], whole), (ids, complete))
 
 
 if __name__ == "__main__":
