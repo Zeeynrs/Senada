@@ -77,6 +77,10 @@ def runtime_fingerprint() -> str:
             continue
         if dest == "base_library.zip":  # rebuilt with new timestamps each time; Python's version covers it
             continue
+        # pip's list of a package's files, with the hash of the .exe it makes for the package's
+        # command (websockets.exe), which has the time it was made in it
+        if dest.endswith(".dist-info/RECORD"):
+            continue
         lines.append(f"{kind} {name} {file_hash(src)}")
     lines.sort()
     # what went into it, to compare two builds when their fingerprints differ
