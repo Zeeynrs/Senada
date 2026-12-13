@@ -36,6 +36,11 @@ class PinnedYtdlpVersionTests(unittest.TestCase):
     def test_reads_real_requirements_build_pin(self):
         self.assertEqual(fetch_tools.pinned_ytdlp_version(), "2026.11.23")
 
+    def test_every_build_requirement_is_pinned(self):
+        """A library that moves on by itself changes the runtime fingerprint (senada/overlay.py)."""
+        lines = fetch_tools.REQUIREMENTS.read_text(encoding="utf-8").splitlines()
+        self.assertEqual([line for line in lines if line and not line.startswith("#") and "==" not in line], [])
+
     def test_parses_with_and_without_extras_and_ignores_other_lines(self):
         with tempfile.TemporaryDirectory() as tmp:
             req = Path(tmp) / "requirements-build.txt"

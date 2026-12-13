@@ -1,20 +1,44 @@
 # Build-time dependencies for the Windows installer (see build.ps1). Pinned: releases built
 # with the same versions keep the same runtime fingerprint, so installations can take the
-# small app update instead of the full installer (see senada/overlay.py). Raise them on purpose.
+# small app update instead of the full installer (see senada/overlay.py). Raise them on purpose,
+# and now and then: certifi, requests and urllib3 keep the connections safe.
 PySide6-Essentials==6.12.0
 PySide6-Addons==6.12.0
 pyinstaller==6.22.3
 # root certificates Windows may not have installed yet (see senada/net.py)
-certifi
+certifi==2026.11.20
 # Windows media controls: media keys, the volume flyout, the lock screen (see senada/smtc.py)
-winrt-runtime
-winrt-Windows.Foundation
-winrt-Windows.Media
-winrt-Windows.Media.Playback
-winrt-Windows.Storage.Streams
+winrt-runtime==4.2.1
+winrt-Windows.Foundation==4!10.0.28000.3231
+winrt-Windows.Media==4!10.0.28000.3231
+winrt-Windows.Media.Playback==4!10.0.28000.3231
+winrt-Windows.Storage.Streams==4!10.0.28000.3231
 # tags and covers of the music files in Local files (see senada/localfiles.py)
-mutagen
+mutagen==1.48.1
 # the QR code of the phone remote (see senada/remote.py)
-segno
+segno==1.6.6
 # in-process YouTube stream lookups (see senada/streams.py; default extra brings requests/urllib3 keep-alive and yt-dlp-ejs)
 yt-dlp[default]==2026.11.23
+
+# what the packages above bring along, pinned for the same reason
+# PySide6
+shiboken6==6.12.0
+# pyinstaller
+altgraph==0.17.5
+packaging==26.4
+pefile==2024.8.26
+pyinstaller-hooks-contrib==2026.11
+pywin32-ctypes==0.2.3
+setuptools==84.2.1
+# winrt
+typing_extensions==4.16.0
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231
+# yt-dlp[default]
+brotli==1.2.1
+charset-normalizer==3.5.3
+idna==3.22
+pycryptodomex==3.24.2
+requests==2.34.2
+urllib3==2.8.0
+websockets==17.4
+yt-dlp-ejs==0.8.0
