@@ -38,12 +38,12 @@ CHANGELOG = [
             "new": [
                 "Tempel link playlist yang sudah pernah diimpor untuk menambahkan lagu barunya saja. Lagu tambahanmu, "
                 "urutan, dan lagu yang kamu hapus tetap seperti semula, juga lewat “Sinkronkan dari sumber”.",
-                "Daily Mix di Beranda: sampai enam mix yang dibuat tiap hari dari lagu yang paling sering kamu putar, "
+                "Mix Harian di Beranda: sampai enam mix yang dibuat tiap hari dari lagu yang paling sering kamu putar, "
                 "berisi lagu yang sudah kamu kenal dan lagu baru. Simpan sebagai playlist kalau ingin menyimpannya.",
                 "Dua sumber lirik baru, LyricsPlus dan QQ Music, untuk lirik per kata di lebih banyak lagu.",
                 "Lirik duet ditata menurut penyanyinya: suara utama di kiri, suara lain di kanan, dan baris yang "
                 "dinyanyikan bersama di tengah. Vokal latar tampil lebih kecil di bawah barisnya.",
-                "Tambahkan semua lagu dari playlist, album, atau Daily Mix ke antrean lewat tombol di samping acak.",
+                "Tambahkan semua lagu dari playlist, album, atau Mix Harian ke antrean lewat tombol di samping acak.",
             ],
             "fixed": [
                 "Lagu tidak lagi gagal satu per satu saat perangkat audio yang dipilih di Senada tidak ada (headset "

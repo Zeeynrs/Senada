@@ -41,11 +41,11 @@ For the playlist you work to, the album you know by heart, and the song you just
 
 | What you love | How Senada makes it yours |
 | :--- | :--- |
-| **🎧 Open and listen** | Search songs, artists, albums and playlists from YouTube Music without creating an account. |
-| **🎤 Catch every word** | Follow synced lyrics, with word-by-word karaoke when available. Add romanization or translation, or turn favorite lines into a shareable image. |
-| **📥 Keep your playlists close** | Import public Spotify and YouTube Music playlists or albums. Spotify tracks are matched to versions on YouTube Music. |
+| **🎧 Open and listen** | Search songs, artists, albums and playlists from YouTube Music without creating an account. Home has Daily Mixes made each day from what you play most. |
+| **🎤 Catch every word** | Follow synced lyrics from seven sources, with word-by-word karaoke and duets laid out by singer when available. Add romanization or translation, or turn favorite lines into a shareable image. |
+| **📥 Keep your playlists close** | Import public playlists or albums from Spotify, Apple Music, Deezer, TIDAL, SoundCloud and YouTube Music. Songs from other services are matched on YouTube Music. Paste the link again later to add only the new songs. |
 | **🏝️ Stay in the flow** | Keep controls and lyrics within reach in the Dynamic Island mini player while you work. Press `Ctrl+M` to open it. |
-| **🎨 Set the mood** | Pick light or dark, choose from 12 accent colors, or let the cover art color your player. Go full screen with visualizer, vinyl, poster or cinema views. |
+| **🎨 Set the mood** | Pick light or dark, choose from 12 accent colors, or let the cover art color your player. Go full screen with visualizer, vinyl, poster, Desktop or Orbit views. |
 | **💾 Listen your way** | Save songs for offline listening, add your local music files, and keep your library on your computer. Back up and restore it when you move. |
 
 **And for the long listening sessions:** equalizer, crossfade, volume normalization, skip silence, sleep timer, media keys, optional Discord presence, listening stats and a phone remote on the same Wi-Fi.
@@ -90,7 +90,7 @@ Then open **Senada** from your app launcher or run `senada`. The installer suppo
 ### Make yourself at home
 
 1. **Find a favorite.** Press `Ctrl+F` and search for a song, artist or album.
-2. **Bring a playlist.** Open **Library → Import playlist** and paste a public Spotify or YouTube Music link.
+2. **Bring a playlist.** Open **Library → Import playlist** and paste a public link from Spotify, Apple Music, Deezer, TIDAL, SoundCloud or YouTube Music.
 3. **Make it yours.** Like songs, create playlists, then choose your theme in **Settings → Appearance**.
 4. **Settle in.** Open the full-screen player with `Ctrl+L`, or keep things small with `Ctrl+M`.
 
@@ -104,7 +104,7 @@ Then open **Senada** from your app launcher or run `senada`. The installer suppo
   <tr>
     <td width="50%" valign="top">
       <img src="docs/screenshots/immersive.webp" alt="Senada's full-screen player with a large cover, a music spectrum on the seek bar and synced lyrics" width="100%">
-      <p><b>Give the music the whole screen</b><br>Visualizer, vinyl, poster or cinema.<br><i>Bawa suasana lagu ke layar penuh.</i></p>
+      <p><b>Give the music the whole screen</b><br>Visualizer, vinyl, poster, Desktop or Orbit.<br><i>Bawa suasana lagu ke layar penuh.</i></p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/glass.webp" alt="Album artwork showing through Senada's glass panels" width="100%">
@@ -149,11 +149,11 @@ Untuk playlist teman kerja, album yang hafal di luar kepala, atau lagu yang baru
 
 | Yang kamu suka | Yang bisa kamu lakukan di Senada |
 | :--- | :--- |
-| **🎧 Langsung dengarkan** | Jelajahi lagu, artis, album, dan playlist dari YouTube Music tanpa membuat akun. |
-| **🎤 Ikut bernyanyi** | Nikmati lirik tersinkron dan karaoke per kata jika tersedia. Tambahkan romanisasi atau terjemahan, lalu bagikan baris favorit sebagai gambar. |
-| **📥 Bawa playlist favoritmu** | Impor playlist atau album publik dari Spotify dan YouTube Music. Lagu Spotify dicocokkan dengan versi di YouTube Music. |
+| **🎧 Langsung dengarkan** | Jelajahi lagu, artis, album, dan playlist dari YouTube Music tanpa membuat akun. Di Beranda ada Mix Harian yang dibuat tiap hari dari lagu yang paling sering kamu putar. |
+| **🎤 Ikut bernyanyi** | Nikmati lirik tersinkron dari tujuh sumber, dengan karaoke per kata dan lirik duet yang ditata menurut penyanyinya jika tersedia. Tambahkan romanisasi atau terjemahan, lalu bagikan baris favorit sebagai gambar. |
+| **📥 Bawa playlist favoritmu** | Impor playlist atau album publik dari Spotify, Apple Music, Deezer, TIDAL, SoundCloud, dan YouTube Music. Lagu dari layanan lain dicocokkan di YouTube Music. Tempel lagi link-nya nanti untuk menambahkan lagu barunya saja. |
 | **🏝️ Musik tetap dekat** | Kontrol lagu dan baca lirik lewat pemutar mini Dynamic Island saat bekerja. Buka kapan saja dengan `Ctrl+M`. |
-| **🎨 Sesuaikan suasananya** | Pilih tema terang atau gelap, 12 warna aksen, atau warna yang mengikuti sampul lagu. Coba tampilan visualizer, vinyl, poster, dan cinema. |
+| **🎨 Sesuaikan suasananya** | Pilih tema terang atau gelap, 12 warna aksen, atau warna yang mengikuti sampul lagu. Coba tampilan visualizer, vinyl, poster, Desktop, dan Orbit. |
 | **💾 Koleksi tetap di komputermu** | Simpan lagu untuk diputar offline, tambahkan file musik lokal, serta cadangkan dan pulihkan library saat pindah perangkat. |
 
 **Untuk sesi dengar lebih lama:** equalizer, crossfade, penyamaan volume, lewati hening, timer tidur, tombol media, Discord presence opsional, statistik mendengarkan, dan remote HP lewat Wi-Fi yang sama.
@@ -194,7 +194,7 @@ Buka **Senada** dari menu aplikasi atau jalankan `senada`. Installer mendukung p
 ### Dari lagu pertama ke playlist sendiri
 
 1. **Cari favoritmu.** Tekan `Ctrl+F` untuk mencari lagu, artis, atau album.
-2. **Bawa playlist-mu.** Buka **Library → Impor playlist**, lalu tempel link publik Spotify atau YouTube Music.
+2. **Bawa playlist-mu.** Buka **Koleksi → Impor playlist**, lalu tempel link publik dari Spotify, Apple Music, Deezer, TIDAL, SoundCloud, atau YouTube Music.
 3. **Atur seleramu.** Sukai lagu, buat playlist, dan pilih tema di **Pengaturan → Tampilan**.
 4. **Nikmati suasananya.** Tekan `Ctrl+L` untuk player layar penuh, atau `Ctrl+M` untuk pemutar mini.
 
@@ -228,9 +228,9 @@ Bisa. Unduh lagu, playlist, atau album terlebih dahulu, lalu putar offline. Kamu
 <details>
 <summary><b>Are lyrics available for every song? / Semua lagu punya lirik?</b></summary>
 
-Availability and timing depend on the lyrics source and the song. Senada searches five sources; try another source from the button below the lyrics if the result is missing or incorrect. Word-by-word karaoke needs word-timed lyrics.
+Availability and timing depend on the lyrics source and the song. Senada searches seven sources; try another source from the button below the lyrics if the result is missing or incorrect. Word-by-word karaoke needs word-timed lyrics.
 
-Ketersediaan dan sinkronisasi bergantung pada lagu serta sumber lirik. Senada mencari dari lima sumber; coba sumber lain lewat tombol di bawah lirik jika hasilnya kosong atau keliru. Karaoke per kata membutuhkan lirik dengan waktu per kata.
+Ketersediaan dan sinkronisasi bergantung pada lagu serta sumber lirik. Senada mencari dari tujuh sumber; coba sumber lain lewat tombol di bawah lirik jika hasilnya kosong atau keliru. Karaoke per kata membutuhkan lirik dengan waktu per kata.
 
 </details>
 
@@ -267,7 +267,7 @@ Senada dikembangkan secara terbuka. Kamu bisa menjelajahi kode, melaporkan bug, 
 - **[Report a bug or suggest a feature](https://github.com/Zeeynrs/Senada/issues)** — include your OS, Senada version and steps to reproduce a problem.
 - **[Release notes](https://github.com/Zeeynrs/Senada/releases)** — see what's changed.
 
-Made possible by [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Qt for Python](https://www.qt.io/qt-for-python), [cava](https://github.com/karlstav/cava), [BetterLyrics](https://betterlyrics.org), [LRCLIB](https://lrclib.net), KuGou, NetEase Cloud Music and YouTube Music. Senada is not affiliated with YouTube, Google, Spotify or these services.
+Made possible by [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Qt for Python](https://www.qt.io/qt-for-python), [cava](https://github.com/karlstav/cava), [BetterLyrics](https://betterlyrics.org), [LRCLIB](https://lrclib.net), LyricsPlus, KuGou, QQ Music, NetEase Cloud Music and YouTube Music. Senada is not affiliated with YouTube, Google, Spotify or these services.
 
 ---
 

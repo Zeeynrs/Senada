@@ -22,7 +22,7 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 <table>
   <tr>
     <td width="33%" valign="top"><h4>🎧 No account, no ads</h4>Open it and play. No Spotify Premium, no login, no cookies. Audio is played by MPV, so YouTube's ad player is never loaded.</td>
-    <td width="33%" valign="top"><h4>🎤 Lyrics, word by word</h4>Synced lyrics from five sources. Karaoke fills each word as it is sung, with the romanization or a translation under the line if you like.</td>
+    <td width="33%" valign="top"><h4>🎤 Lyrics, word by word</h4>Synced lyrics from seven sources. Karaoke fills each word as it is sung, with the romanization or a translation under the line if you like.</td>
     <td width="33%" valign="top"><h4>📥 Bring your playlists</h4>Paste a playlist or album link from Spotify, Apple Music, Deezer, TIDAL, SoundCloud or YouTube Music and it is copied into your library.</td>
   </tr>
   <tr>
@@ -42,10 +42,11 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 
 **🎵 Music**
 - Home, search, albums, artists and playlists from the **YouTube Music** catalog: new releases, trending, charts and community mixes.
-- **Import** public playlists and albums from **Spotify, Apple Music, Deezer, TIDAL and SoundCloud** (each song is matched on YouTube Music) and from **YouTube Music** (songs play right away).
+- **Daily Mixes** on Home: up to six mixes made new each day from the songs you play most, with songs you know and new ones from YouTube Music. They appear once you have listened to a few songs. A mix changes the next day: *Save as playlist* on its page keeps it.
+- **Import** public playlists and albums from **Spotify, Apple Music, Deezer, TIDAL and SoundCloud** (each song is matched on YouTube Music) and from **YouTube Music** (songs play right away). Paste the same link again later to add only the songs that are new.
 - **Search by lyrics**: only remember a line? Type it in *Search* and pick **Lyrics** (Senada also offers it when what you type looks like a line, for example in quotes). Each song found shows the line with your words picked out, and plays from just before it. Lyrics already on your computer are searched first.
 - **Radio**: right-click a song → *Play radio from this song*.
-- **Reorder the queue**: drag a song in *Up next* up or down to where you want it.
+- **The queue**: the button next to shuffle adds all songs of a playlist, an album or a Daily Mix to it. Drag a song in *Up next* up or down to where you want it.
 - **Favorite parts**: mark the part of a song you love most (a chorus, a drop, a solo), up to three per song. Pick its lines in the lyrics (the **share** button → *Save as favorite part*), or use **⋯** in the player bar → *Favorite parts* → *Mark start* and *Mark end* while it plays. They glow on the seek bar. Play just that part, once or on a loop, or play the favorite parts of a playlist, an album, your liked songs or the queue: a medley of only those parts, one after the other, crossfaded if the crossfade is on. Seek outside a part or pick another song and whole songs play again.
 - **Offline songs**: download a song, playlist or album and play it without internet, with its cover and lyrics (*right-click → Download for offline*).
 - The next song is prepared in advance, so songs change without a gap.
@@ -53,8 +54,9 @@ Instalasi, fitur, impor playlist, privasi, pemecahan masalah, dan pengembangan.
 - **Local files**: add your music folders (*Settings → Profile & Library*) and play your own MP3, FLAC, M4A, OGG and other files in the same queue, with their tags, covers and `.lrc` lyrics.
 
 **🎤 Lyrics**
-- **Synced lyrics** from **BetterLyrics, LRCLIB, KuGou, YouTube Music and NetEase**. *Automatic* tries them in turn, word-timed sources first; or pick one in *Settings → Lyrics* or from the button under the lyrics.
+- **Synced lyrics** from **BetterLyrics, LyricsPlus, LRCLIB, KuGou, QQ Music, YouTube Music and NetEase**. *Automatic* tries them in turn, word-timed sources first; or pick one in *Settings → Lyrics* or from the button under the lyrics.
 - **Word-by-word karaoke**: where the lyrics are timed per word, the sung line fills in with the singer.
+- **Duets**: where the lyrics say who sings, the lead voice is on the left, the other on the right and lines sung together in the middle. Backing vocals show smaller under their line.
 - **Under each line**: the **romanization** (Japanese and Korean in Latin letters) or a **translation** (English from BetterLyrics, or Google Translate into the app's language if you switch it on).
 - **Share lyrics**: pick up to 8 lines and get a 1080 × 1350 picture with the cover, title and artist, to copy or save.
 - Your choice of size, font, alignment, how the sung line stands out (bright, glow or karaoke, with words that wipe, rise or pop) and how the lines move. Click a line to jump there.
@@ -177,7 +179,7 @@ For imports from these services, title, artist and length are compared, and othe
 #### 🎤 Lyrics
 
 - Open them with the lyrics button in the player bar, or in the full-screen player (`Ctrl+L`).
-- *Settings → Lyrics → Sung line → Karaoke* fills each word as it is sung. Lyrics timed only per line are filled evenly, which is a guess: on *Automatic*, Senada picks lyrics timed per word where a source has them (NetEase has them for many songs).
+- *Settings → Lyrics → Sung line → Karaoke* fills each word as it is sung. Lyrics timed only per line are filled evenly, which is a guess: on *Automatic*, Senada picks lyrics timed per word where a source has them (LyricsPlus, QQ Music and NetEase have them for many songs).
 - With karaoke, *Word effect* lets the sung words only fill in (*Wipe*), lift a little as they are sung (*Rise*) or swell while they are sung (*Pop*).
 - *Line motion*: the lyrics *Slide* on to the next line, *Spring* after it (the lines further down a moment later) or jump there with *No motion*. *Depth blur* blurs the lines away from the sung one.
 - In an instrumental break, and before the first line, three dots fill up until the singing comes back (*Dots in breaks*).
@@ -219,8 +221,8 @@ Senada has no account and no server of its own, and it collects nothing. It only
 
 | Service | When | What it gets |
 | :--- | :--- | :--- |
-| **YouTube Music** | Browsing, searching, playing | Your searches and the songs you play, like any visitor |
-| **Lyrics sources** (BetterLyrics, LRCLIB, KuGou, NetEase, YouTube Music) | A song starts | Which song it is: title, artist and length (YouTube Music: its video id) |
+| **YouTube Music** | Browsing, searching, playing, and once a day for your Daily Mixes | Your searches, the songs you play and a few of the songs you play most, like any visitor |
+| **Lyrics sources** (BetterLyrics, LyricsPlus, LRCLIB, KuGou, QQ Music, NetEase, YouTube Music) | A song starts | Which song it is: title, artist and length (YouTube Music: its video id; LyricsPlus: that id too) |
 | **LRCLIB, NetEase, YouTube Music** | Only when you search by lyrics (*Search → Lyrics*) | The words you typed, and the title, artist and length of the songs they may be from |
 | **Spotify** | Only when you import a Spotify link | The public playlist or album link |
 | **Apple Music, Deezer, TIDAL, SoundCloud** | Only when you import a link from that service | The public playlist or album link |
@@ -335,7 +337,7 @@ On GitHub Actions, add the `SENADA_SIGN_PFX_BASE64` and `SENADA_SIGN_PASSWORD` s
 
 ### 🙏 Credits
 
-Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Qt for Python](https://www.qt.io/qt-for-python), [cava](https://github.com/karlstav/cava), and the lyrics of [BetterLyrics](https://betterlyrics.org), [LRCLIB](https://lrclib.net), KuGou, NetEase Cloud Music and YouTube Music. Senada is not affiliated with YouTube, Google, Spotify or any of these services.
+Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Qt for Python](https://www.qt.io/qt-for-python), [cava](https://github.com/karlstav/cava), and the lyrics of [BetterLyrics](https://betterlyrics.org), [LRCLIB](https://lrclib.net), LyricsPlus, KuGou, QQ Music, NetEase Cloud Music and YouTube Music. Senada is not affiliated with YouTube, Google, Spotify or any of these services.
 
 ### 📄 License
 
@@ -356,7 +358,7 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 <table>
   <tr>
     <td width="33%" valign="top"><h4>🎧 Tanpa akun, tanpa iklan</h4>Buka lalu putar. Tidak perlu Spotify Premium, login, atau cookie. Audio diputar oleh MPV, jadi pemutar iklan YouTube tidak pernah dimuat.</td>
-    <td width="33%" valign="top"><h4>🎤 Lirik, kata demi kata</h4>Lirik tersinkron dari lima sumber. Karaoke mengisi setiap kata saat dinyanyikan, dengan romanisasi atau terjemahan di bawah baris kalau kamu mau.</td>
+    <td width="33%" valign="top"><h4>🎤 Lirik, kata demi kata</h4>Lirik tersinkron dari tujuh sumber. Karaoke mengisi setiap kata saat dinyanyikan, dengan romanisasi atau terjemahan di bawah baris kalau kamu mau.</td>
     <td width="33%" valign="top"><h4>📥 Bawa playlist-mu</h4>Tempel link playlist atau album dari Spotify, Apple Music, Deezer, TIDAL, SoundCloud, atau YouTube Music, dan isinya disalin ke library-mu.</td>
   </tr>
   <tr>
@@ -376,10 +378,11 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 
 **🎵 Musik**
 - Beranda, pencarian, album, artis, dan playlist dari katalog **YouTube Music**: rilis baru, trending, tangga lagu, dan mix komunitas.
-- **Impor** playlist dan album publik dari **Spotify, Apple Music, Deezer, TIDAL, dan SoundCloud** (setiap lagu dicocokkan di YouTube Music) dan dari **YouTube Music** (lagu langsung bisa diputar).
+- **Mix Harian** di Beranda: sampai enam mix yang dibuat baru tiap hari dari lagu yang paling sering kamu putar, berisi lagu yang sudah kamu kenal dan lagu baru dari YouTube Music. Mix muncul setelah kamu mendengarkan beberapa lagu. Isinya berganti keesokan harinya: *Simpan sebagai playlist* di halamannya membuat mix itu tetap ada.
+- **Impor** playlist dan album publik dari **Spotify, Apple Music, Deezer, TIDAL, dan SoundCloud** (setiap lagu dicocokkan di YouTube Music) dan dari **YouTube Music** (lagu langsung bisa diputar). Tempel link yang sama lagi nanti untuk menambahkan lagu barunya saja.
 - **Cari dari lirik**: cuma ingat satu baris? Ketik di *Cari* lalu pilih **Lirik** (Senada juga menawarkannya kalau yang kamu ketik terlihat seperti baris lagu, misalnya diberi tanda kutip). Setiap lagu yang ketemu menampilkan barisnya dengan kata-katamu ditandai, dan diputar dari sesaat sebelum baris itu. Lirik yang sudah ada di komputermu dicari lebih dulu.
 - **Radio**: klik kanan lagu → *Putar radio dari lagu ini*.
-- **Atur urutan antrean**: seret lagu di *Berikutnya* naik atau turun ke posisi yang kamu mau.
+- **Antrean**: tombol di samping acak menambahkan semua lagu dari playlist, album, atau Mix Harian ke antrean. Seret lagu di *Berikutnya* naik atau turun ke posisi yang kamu mau.
 - **Bagian favorit**: tandai bagian lagu yang paling kamu suka (reff, drop, atau solo), hingga tiga per lagu. Pilih barisnya di lirik (tombol **bagikan** → *Simpan sebagai bagian favorit*), atau pakai **⋯** di bilah pemutar → *Bagian favorit* → *Tandai awal* lalu *Tandai akhir* saat lagunya diputar. Bagian itu menyala di bilah progres. Putar bagian itu saja, sekali atau berulang, atau putar bagian favorit dari playlist, album, lagu yang disukai, atau antrean: medley yang hanya berisi bagian-bagian itu, satu per satu, dengan crossfade jika crossfade menyala. Geser ke luar bagian itu atau pilih lagu lain, dan lagu diputar utuh lagi.
 - **Lagu offline**: unduh lagu, playlist, atau album lalu putar tanpa internet, lengkap dengan sampul dan liriknya (*klik kanan → Unduh untuk offline*).
 - Lagu berikutnya disiapkan lebih dulu, jadi perpindahan lagu tanpa jeda.
@@ -387,8 +390,9 @@ Senada stands on great free software and services: [mpv](https://mpv.io), [yt-dl
 - **File lokal**: tambahkan folder musikmu (*Pengaturan → Profil & Library*) dan putar file MP3, FLAC, M4A, OGG, dan lainnya di antrean yang sama, lengkap dengan tag, cover, dan lirik `.lrc`.
 
 **🎤 Lirik**
-- **Lirik tersinkron** dari **BetterLyrics, LRCLIB, KuGou, YouTube Music, dan NetEase**. *Otomatis* mencobanya bergantian, sumber yang punya waktu per kata lebih dulu; atau pilih satu di *Pengaturan → Lirik* atau dari tombol di bawah lirik.
+- **Lirik tersinkron** dari **BetterLyrics, LyricsPlus, LRCLIB, KuGou, QQ Music, YouTube Music, dan NetEase**. *Otomatis* mencobanya bergantian, sumber yang punya waktu per kata lebih dulu; atau pilih satu di *Pengaturan → Lirik* atau dari tombol di bawah lirik.
 - **Karaoke per kata**: jika liriknya punya waktu per kata, baris yang dinyanyikan terisi mengikuti penyanyinya.
+- **Duet**: jika liriknya mencatat siapa yang bernyanyi, suara utama ada di kiri, suara lain di kanan, dan baris yang dinyanyikan bersama di tengah. Vokal latar tampil lebih kecil di bawah barisnya.
 - **Di bawah tiap baris**: **romanisasi** (lirik Jepang dan Korea dalam huruf Latin) atau **terjemahan** (bahasa Inggris dari BetterLyrics, atau Google Translate ke bahasa aplikasi jika kamu nyalakan).
 - **Bagikan lirik**: pilih hingga 8 baris dan dapatkan gambar 1080 × 1350 dengan cover, judul, dan artis, untuk disalin atau disimpan.
 - Ukuran, font, perataan, cara baris yang dinyanyikan menonjol (terang, berpendar, atau karaoke, dengan kata yang tersapu, naik, atau berdenyut), dan gerakan barisnya bisa diatur. Klik satu baris untuk lompat ke sana.
@@ -491,7 +495,7 @@ Jalankan dengan `senada` atau dari app launcher (Rofi, Wofi, tofi, KDE, GNOME, �
 
 #### 📥 Bawa playlist-mu
 
-Buka **Library → Impor playlist** (atau *Pengaturan → Profil & Library*), tempel link, lalu klik **Impor**. Playlist-nya muncul di sidebar.
+Buka **Koleksi → Impor playlist** (atau *Pengaturan → Profil & Library*), tempel link, lalu klik **Impor**. Playlist-nya muncul di sidebar.
 
 Sudah menambah lagu di playlist aslinya? Tempel link yang sama lagi: hanya lagu baru yang ditambahkan, di bagian akhir. Lagu yang kamu tambah, pindahkan, atau hapus di Senada tetap seperti itu.
 
@@ -511,7 +515,7 @@ Untuk impor dari layanan-layanan ini, judul, artis, dan durasi dibandingkan, dan
 #### 🎤 Lirik
 
 - Buka lewat tombol lirik di player bar, atau di player layar penuh (`Ctrl+L`).
-- *Pengaturan → Lirik → Baris yang dinyanyikan → Karaoke* mengisi setiap kata saat dinyanyikan. Lirik yang hanya punya waktu per baris diisi rata, jadi hanya perkiraan: pada *Otomatis*, Senada memilih lirik dengan waktu per kata jika ada sumber yang punya (NetEase punya untuk banyak lagu).
+- *Pengaturan → Lirik → Baris yang dinyanyikan → Karaoke* mengisi setiap kata saat dinyanyikan. Lirik yang hanya punya waktu per baris diisi rata, jadi hanya perkiraan: pada *Otomatis*, Senada memilih lirik dengan waktu per kata jika ada sumber yang punya (LyricsPlus, QQ Music, dan NetEase punya untuk banyak lagu).
 - Dengan karaoke, *Efek kata* membuat kata yang dinyanyikan hanya terisi (*Sapuan*), terangkat sedikit saat dinyanyikan (*Naik*), atau membesar selama dinyanyikan (*Denyut*).
 - *Gerakan baris*: lirik *Geser* ke baris berikutnya, menyusul dengan *Pegas* (baris di bawahnya sesaat kemudian), atau langsung pindah dengan *Tanpa*. *Blur kedalaman* mengaburkan baris yang jauh dari baris yang dinyanyikan.
 - Saat jeda musik tanpa vokal, dan sebelum baris pertama, tiga titik terisi sampai vokal kembali (*Titik saat jeda*).
@@ -553,8 +557,8 @@ Senada tidak punya akun maupun server sendiri, dan tidak mengumpulkan apa pun. S
 
 | Layanan | Kapan | Yang dikirim |
 | :--- | :--- | :--- |
-| **YouTube Music** | Menjelajah, mencari, memutar | Pencarian dan lagu yang kamu putar, seperti pengunjung biasa |
-| **Sumber lirik** (BetterLyrics, LRCLIB, KuGou, NetEase, YouTube Music) | Saat lagu dimulai | Lagu apa itu: judul, artis, dan durasi (YouTube Music: id video-nya) |
+| **YouTube Music** | Menjelajah, mencari, memutar, dan sekali sehari untuk Mix Harian | Pencarian, lagu yang kamu putar, dan beberapa lagu yang paling sering kamu putar, seperti pengunjung biasa |
+| **Sumber lirik** (BetterLyrics, LyricsPlus, LRCLIB, KuGou, QQ Music, NetEase, YouTube Music) | Saat lagu dimulai | Lagu apa itu: judul, artis, dan durasi (YouTube Music: id video-nya; LyricsPlus: id itu juga) |
 | **LRCLIB, NetEase, YouTube Music** | Hanya saat kamu mencari dari lirik (*Cari → Lirik*) | Kata-kata yang kamu ketik, serta judul, artis, dan durasi lagu yang mungkin cocok |
 | **Spotify** | Hanya saat kamu mengimpor link Spotify | Link playlist atau album publiknya |
 | **Apple Music, Deezer, TIDAL, SoundCloud** | Hanya saat kamu mengimpor link dari layanan itu | Link playlist atau album publiknya |
@@ -667,7 +671,7 @@ Di GitHub Actions, tambahkan secret `SENADA_SIGN_PFX_BASE64` dan `SENADA_SIGN_PA
 
 ### 🙏 Terima kasih
 
-Senada berdiri di atas perangkat lunak dan layanan gratis yang luar biasa: [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Qt for Python](https://www.qt.io/qt-for-python), [cava](https://github.com/karlstav/cava), serta lirik dari [BetterLyrics](https://betterlyrics.org), [LRCLIB](https://lrclib.net), KuGou, NetEase Cloud Music, dan YouTube Music. Senada tidak berafiliasi dengan YouTube, Google, Spotify, maupun layanan-layanan tersebut.
+Senada berdiri di atas perangkat lunak dan layanan gratis yang luar biasa: [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Qt for Python](https://www.qt.io/qt-for-python), [cava](https://github.com/karlstav/cava), serta lirik dari [BetterLyrics](https://betterlyrics.org), [LRCLIB](https://lrclib.net), LyricsPlus, KuGou, QQ Music, NetEase Cloud Music, dan YouTube Music. Senada tidak berafiliasi dengan YouTube, Google, Spotify, maupun layanan-layanan tersebut.
 
 ### 📄 Lisensi
 
