@@ -52,6 +52,13 @@ jobs:
             packaging/windows/dist/Senada-Setup-*.exe
             packaging/windows/dist/Senada-App-*.zip
 
+      # what the runtime fingerprint is made of: compare two builds' lists when an app update
+      # does not fit an installation it should fit (see packaging/windows/senada.spec)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-inputs
+          path: packaging/windows/build/senada-runtime-inputs.txt
+
       - name: Publish to release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
