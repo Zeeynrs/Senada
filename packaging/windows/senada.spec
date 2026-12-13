@@ -2,6 +2,7 @@
 # creates build\senada.ico; the result is dist\Senada\Senada.exe (+ _internal\).
 import json
 import re
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
@@ -50,11 +51,25 @@ a = Analysis(
 )
 
 
+def ours(source: str) -> bool:
+    """Only DLLs that come with Python and the packages in requirements-build.txt. PyInstaller also
+    looks through PATH, and on GitHub's build machine it took Windows' own api-ms-win-*.dll and
+    ucrtbase.dll from a Java there, and OpenSSL from a MySQL: other files whenever those are
+    updated. Windows 10 and 11 have the first; without OpenSSL, Qt uses Windows' own TLS."""
+    path = Path(source).resolve()
+    return any(path.is_relative_to(Path(p).resolve()) for p in (sys.prefix, sys.base_prefix))
+
+
+for name, source, _ in a.binaries:
+    if not ours(source):
+        print(f"Left out, not from Python or its packages: {name} ({source})")
+a.binaries = [b for b in a.binaries if ours(b[1])]
+
+
 def runtime_fingerprint() -> str:
     """What app updates must match (see senada/overlay.py): everything frozen into the build
     except Senada's own code, qml/ and data/, which an app update brings itself."""
     import hashlib
-    import sys
 
     import PyInstaller
 
