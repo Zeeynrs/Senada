@@ -10,6 +10,12 @@ CHANGELOG = [
     {
         "version": "next",
         "date": "",
+        "en": {"new": [], "fixed": []},
+        "id": {"new": [], "fixed": []},
+    },
+    {
+        "version": "1.2.10",
+        "date": "2026-12-13",
         "en": {
             "new": [
                 "Paste the link of a playlist you already imported to add only its new songs. Your own songs, order and "
