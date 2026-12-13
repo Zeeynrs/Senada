@@ -14,6 +14,12 @@ CHANGELOG = [
             "new": [
                 "Paste the link of a playlist you already imported to add only its new songs. Your own songs, order and "
                 "removals stay, also with “Sync from source”.",
+                "Daily Mixes on Home: up to six mixes made each day from what you play most, with songs you know and new "
+                "ones. Save one as a playlist to keep it.",
+                "Two more lyrics sources, LyricsPlus and QQ Music, for word-by-word lyrics on more songs.",
+                "Duets are laid out by who sings: the lead voice on the left, the other on the right and lines sung "
+                "together in the middle. Backing vocals show smaller under their line.",
+                "Add all songs of a playlist, an album or a Daily Mix to the queue with the button next to shuffle.",
             ],
             "fixed": [
                 "Songs no longer fail one after another when the audio output picked in Senada is gone (headphones "
@@ -21,12 +27,23 @@ CHANGELOG = [
                 "Desktop and Orbit get the next song's music video ready ahead of time so it appears sooner.",
                 "In a narrow window, the buttons on the Library page no longer cover its title.",
                 "An album imported from YouTube Music's Share link gets its own name instead of “Playlist”.",
+                "Artists with a comma in their name, such as Tyler, The Creator, are no longer cut short in your stats, "
+                "scrobbles and lyric searches.",
+                "Songs' audio is looked up faster: yt-dlp runs inside Senada instead of being started for each song.",
+                "Search by lyrics finds its matches faster.",
+                "The queue in Desktop and Orbit can be dragged all the way down to the dock.",
             ],
         },
         "id": {
             "new": [
                 "Tempel link playlist yang sudah pernah diimpor untuk menambahkan lagu barunya saja. Lagu tambahanmu, "
                 "urutan, dan lagu yang kamu hapus tetap seperti semula, juga lewat “Sinkronkan dari sumber”.",
+                "Daily Mix di Beranda: sampai enam mix yang dibuat tiap hari dari lagu yang paling sering kamu putar, "
+                "berisi lagu yang sudah kamu kenal dan lagu baru. Simpan sebagai playlist kalau ingin menyimpannya.",
+                "Dua sumber lirik baru, LyricsPlus dan QQ Music, untuk lirik per kata di lebih banyak lagu.",
+                "Lirik duet ditata menurut penyanyinya: suara utama di kiri, suara lain di kanan, dan baris yang "
+                "dinyanyikan bersama di tengah. Vokal latar tampil lebih kecil di bawah barisnya.",
+                "Tambahkan semua lagu dari playlist, album, atau Daily Mix ke antrean lewat tombol di samping acak.",
             ],
             "fixed": [
                 "Lagu tidak lagi gagal satu per satu saat perangkat audio yang dipilih di Senada tidak ada (headset "
@@ -34,6 +51,11 @@ CHANGELOG = [
                 "Desktop dan Orbit menyiapkan video musik lagu berikutnya lebih awal agar tampil lebih cepat.",
                 "Di jendela yang sempit, tombol di halaman Koleksi tidak lagi menutupi judulnya.",
                 "Album yang diimpor dari link Bagikan YouTube Music memakai nama albumnya, bukan “Playlist”.",
+                "Nama artis yang mengandung koma, seperti Tyler, The Creator, tidak lagi terpotong di statistik, scrobble, "
+                "dan pencarian lirik.",
+                "Audio lagu dicari lebih cepat: yt-dlp berjalan di dalam Senada, tidak dijalankan ulang untuk tiap lagu.",
+                "Pencarian dari lirik menemukan hasilnya lebih cepat.",
+                "Antrean di Desktop dan Orbit bisa digeser sampai ke dock.",
             ],
         },
     },
